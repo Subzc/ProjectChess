@@ -939,11 +939,12 @@ document.querySelector('#bPlay+.sub').classList.add('open');$('bProf').onclick=n
 $('bHist').onclick=()=>showProfile();
 const xb=document.createElement('div');xb.id='xb';xb.innerHTML='<button id="bHint" class="pri">Dica</button><input id="code" placeholder="Códigos" aria-label="Códigos" autocomplete="off">';$('status').before(xb);
 const ghost=()=>$('code').value.trim().toLowerCase()==='fantasma',cheat=()=>ghost()||$('code').value.trim().toLowerCase()==='immortal';
-async function hint(auto){if(!vs||over||rv||S.turn===vs.color){if(!auto)toast('A dica vale na sua vez, contra o Stockfish.');return}
+const okc=()=>!vs||!vs.online||!!(window.codesOk&&codesOk()); // códigos: bot, mesmo aparelho e amigos online
+async function hint(auto){if(over||rv||(vs&&S.turn===vs.color)||!okc()){if(!auto)toast('A dica vale na sua vez, em partida com bot ou amigos.');return}
  if(rk&&!cheat()){toast('Na competitiva não há dicas.');return}
  const s=S;help=true;if(cheat())penal(.65);try{const r=await evalPos(s,14);if(r&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}}
 $('bHint').onclick=()=>hint();
-$('code').onchange=()=>{if(cheat()&&vs){toast(vs.online?'Online, os códigos só valem no modo Códigos liberados.':'Modo dev ativo: o Elo ganho nesta partida é 35% menor.');hint(true)}else if($('code').value)toast('Código inválido ou partida sem Stockfish.','err')};
+$('code').onchange=()=>{if(cheat()){if(!okc())return toast('Nesta partida online os códigos só valem entre amigos.','err');toast(vs&&!vs.online?'Modo dev ativo: o Elo ganho nesta partida é 35% menor.':'Código ativo.');hint(true)}else if($('code').value)toast('Código inválido.','err')};
 const mv0=doMove;doMove=function(m){drawArrow(null);mv0(m);if(!replay&&cheat())hint(true)};
 const co0=renderCo;renderCo=function(){co0();if(!hist.length){help=false;dev=false;drawArrow(null);limpar();setTimeout(()=>{if(cheat())hint(true);soprar()},300)}};
 /* ===== CÓDIGOS SECRETOS (só contra o Stockfish): o lance não aparece na tela =====
@@ -963,7 +964,7 @@ const co0=renderCo;renderCo=function(){co0();if(!hist.length){help=false;dev=fal
 let secreto='',ultimo=null,pedido=0;
 const penal=f=>{dev=dev?Math.min(dev,f):f};
 const PECA={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
-const minhaVez=()=>vs&&!vs.online&&!over&&!rv&&S.turn!==vs.color;
+const minhaVez=()=>!over&&!rv&&okc()&&(!vs||S.turn!==vs.color);
 /* escolhe a voz em português mais natural que o aparelho tiver */
 function vozBoa(){const nota=v=>(/natural|neural/i.test(v.name)?8:0)+(/premium|enhanced|aprimorada/i.test(v.name)?6:0)+(/google/i.test(v.name)?4:0)+(/francisca|antonio|luciana|felipe/i.test(v.name)?2:0)+(/pt[-_]BR/i.test(v.lang)?10:0);
  return speechSynthesis.getVoices().filter(v=>/^pt/i.test(v.lang)).sort((a,b)=>nota(b)-nota(a))[0]}
@@ -1016,7 +1017,7 @@ $('code').onchange=()=>{const c=$('code').value.trim().toLowerCase();
  if(c==='off'){secreto='';fechar();$('code').value='';window.speechSynthesis&&speechSynthesis.cancel();navigator.vibrate&&navigator.vibrate(0);return}
  if(!['sussurro','pulso','aba','console','janela','icone','radar','ping','peca','enigma','termometro'].includes(c)){secreto='';fechar();return troca0()}
  $('code').value='';$('code').blur();
- if(!vs||vs.online){toast('Código válido só contra o Stockfish.','err');return}
+ if(!okc()){toast('Nesta partida online os códigos só valem entre amigos.','err');return}
  if(c==='pulso'&&!navigator.vibrate){toast('Este aparelho não permite vibração. Use o outro código.','err');return}
  fechar();secreto=c;
  if(c==='janela'){jan=window.open('','lance','width=280,height=120');
