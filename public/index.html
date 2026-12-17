@@ -1008,7 +1008,7 @@ async function judge(a,b,m,g){const x=await evalPos(a,12),y=await evalPos(b,12);
  const W=a.turn==='w',loss=W?wp(x.w)-wp(y.w):wp(y.w)-wp(x.w),best=uciOf(m)===x.best,pc=a.b[m.f].toLowerCase(),cap=a.b[m.t];
  const sac=pc!=='p'&&VAL[pc]>(cap?VAL[cap.toLowerCase()]:0)+1&&attacked(b.b,m.t,b.turn)&&(W?wp(y.w):100-wp(y.w))>=45;
  const k=loss<2&&sac?'bri':best&&lossPrev>=10?'gre':best?'best':loss<2?'exc':loss<5?'good':loss<8?'dub':loss<12?'ina':loss<20?'mis':'blu';lossPrev=loss;
- const[t,c,n]=FB[k],{r,c:col}=disp(m.t);badge.textContent=t;badge.title=n;badge.style.cssText=`left:${col*12.5+8}%;top:${r*12.5-1}%;background:${c}`;board.append(badge);say(`${n}${best?'':' · melhor era '+(x.best||'')}`)}
+ const[t,c,n]=FB[k],{r,c:col}=disp(m.t);badge.innerHTML=t;badge.title=n;badge.style.cssText=`left:${col*12.5+8}%;top:${r*12.5-1}%;background:${c}`;board.append(badge);say(`${n}${best?'':' · melhor era '+(x.best||'')}`)}
 const mv1=doMove;doMove=function(m){const a=S;badge.remove();mv1(m);if(ui.fb&&!replay&&(!rk||cheat()))judge(a,S,m,gid)};
 /* cartão do oponente e botões como no modelo */
 const bub=document.createElement('div');bub.className='bub';$('status').before(bub);
@@ -1303,6 +1303,67 @@ names.forEach(([id])=>orig[id]=$(id).querySelector('span').textContent);
 const lab=()=>names.forEach(([id,t])=>$(id).querySelector('span').textContent=MQ.matches?t:orig[id]);
 lab();MQ.addEventListener('change',()=>{lab();sync()});
 document.addEventListener('click',e=>{if(e.target.closest('#side nav button'))scr=null},true);
+}
+</script>
+<style>
+#pg{background:var(--wall,radial-gradient(900px 420px at 80% -10%,#81b64c30,transparent),var(--bg))}
+#pg .pw>*{animation:sobe .35s both}@keyframes sobe{from{opacity:0;transform:translateY(14px)}}
+#pg .bx{border-radius:12px;border:1px solid var(--line);box-shadow:0 6px 0 #0003}
+button{position:relative;transition:transform .12s,filter .12s}button:hover{filter:brightness(1.14)}button:active{transform:scale(.95)}
+.onda{position:fixed;width:12px;height:12px;margin:-6px;border-radius:50%;border:2px solid var(--acc2);pointer-events:none;z-index:999;animation:onda .5s ease-out forwards}@keyframes onda{to{transform:scale(7);opacity:0}}
+.pf{display:grid;gap:14px}.pf .bx{margin:0}
+.pfh{overflow:hidden;padding:0!important}.pfb{height:150px;background:repeating-conic-gradient(#769656 0 25%,#5d7c44 0 50%) 0 0/64px 64px;background-size:64px;animation:anda 12s linear infinite}@keyframes anda{to{background-position:128px 0}}
+img.pfb{width:100%;object-fit:cover;animation:none;display:block}
+.pfi{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;padding:0 18px 14px}.pfi img{width:120px;height:120px;margin-top:-44px;border-radius:10px;border:4px solid var(--panel);background:var(--raise);object-fit:cover;position:relative}
+.pfi h1{margin:8px 0 0}.pfa{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 14px}
+.pft{display:flex;border-top:1px solid var(--line);overflow:auto}.pft button{flex:1;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:13px;white-space:nowrap}.pft .on{border-color:var(--acc);color:var(--acc2)}
+.pfr{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.pfr div{background:var(--panel);border-radius:12px;padding:14px;border-bottom:4px solid var(--acc)}.pfr b{display:block;font-size:30px}.pfr .i{color:var(--acc2)}
+.pfw button{width:74px;height:46px;border:2px solid var(--line);border-radius:8px;color:#fff}
+@media(prefers-reduced-motion:reduce){#pg *,.onda{animation:none!important}}
+</style>
+<script>
+{
+const W={Padrão:'',Tabuleiro:'repeating-conic-gradient(#2f3a27 0 25%,#283121 0 50%) 0 0/120px 120px',Aurora:'linear-gradient(150deg,#14352f,#1e2247 55%,#3a1d45) fixed',Brasa:'radial-gradient(circle at 20% 110%,#8a3b12,#261a17 60%) fixed'};
+const paint=async()=>{const k=localStorage.getItem('pc.wall')||'Padrão',img=k==='Foto'&&await idb(uid()+'wall'),v=img?`linear-gradient(#000a,#000a),url("${img}") center/cover fixed`:W[k];
+ v?pg.style.setProperty('--wall',v):pg.style.removeProperty('--wall')};
+paint();
+addEventListener('pointerdown',e=>{if(!e.target.closest('button'))return;const o=document.createElement('i');o.className='onda';o.style.left=e.clientX+'px';o.style.top=e.clientY+'px';document.body.append(o);setTimeout(()=>o.remove(),500)});
+
+showProfile=async function(tab,filter='all'){
+ tab=['geral','part','est'].includes(tab)?tab:'geral';
+ const d=load(),C=cl(),P=C&&C.profile,id=uid(),name=P?P.username:'Convidado';
+ const[ban,av]=await Promise.all([idb(id+'ban'),idb(id+'av')]);
+ const res=g=>g.result==='1/2-1/2'?'E':(g.result==='1-0')===(g.color!=='b')?'V':'D';
+ const n={V:0,E:0,D:0};d.h.filter(g=>g.color).forEach(g=>n[res(g)]++);
+ const F={all:['Todas',g=>1],fav:['Favoritas',g=>g.fav],online:['Ao vivo',g=>g.mode==='online'],bot:['Bot',g=>g.mode==='bot'],local:['Local',g=>g.mode==='local']};
+ const rows=l=>l.map(g=>{const i=d.h.indexOf(g),opp=g.mode==='bot'?'Stockfish '+g.botElo:esc(g.opp||(g.mode==='online'?'Adversário':'Segundo jogador'));
+  return`<div class="gh">${mini(g.moves)}<div><p><b>${opp}</b> ${g.result}</p><small>${Math.ceil(g.moves.length/2)} lances, ${new Date(g.at).toLocaleDateString('pt-BR')}${g.delta!=null?`, Elo ${g.delta>0?'+':''}${g.delta}`:''}</small></div><div class="ga"><button data-g="${i}">${ic('search')} Revisar</button><button data-f="${i}">${ic(g.fav?'check':'heart')} ${g.fav?'Favorita':'Favoritar'}</button></div></div>`}).join('')||'<p class="mut">Nenhuma partida aqui ainda. Jogue uma para ela aparecer.</p>';
+ const IC={bullet:'zap',blitz:'fire',rapid:'clock',classical:'trophy'};
+ const elo=`<div class="pfr">${['bullet','blitz','rapid','classical'].map(c=>`<div>${ic(IC[c])} ${CAT_N[c]}<b>${rating(d,c)}</b></div>`).join('')}</div>`;
+ const tot=n.V+n.E+n.D,pc=x=>tot?Math.round(x/tot*100):0;
+ const body=tab==='part'?`<div class="bx"><div class="gtabs">${Object.keys(F).map(k=>`<button data-k="${k}" class="${k===filter?'on':''}">${F[k][0]}</button>`).join('')}</div>${rows(d.h.filter(F[filter][1]).slice(0,30))}</div>`
+  :tab==='est'?`${elo}<div class="bx"><h3>Resultados</h3><p>${n.V} vitórias (${pc(n.V)}%), ${n.E} empates (${pc(n.E)}%), ${n.D} derrotas (${pc(n.D)}%)</p><div style="height:14px;border-radius:7px;background:linear-gradient(90deg,var(--ok) ${pc(n.V)}%,#888 0 ${pc(n.V)+pc(n.E)}%,var(--bad) 0)"></div></div>`
+  :`${elo}<div class="bx"><h3>Partidas recentes</h3>${rows(d.h.slice(0,5))}</div><div class="bx pfw"><h3>Fundo das abas</h3>${Object.keys(W).map(k=>`<button data-w="${k}" style="background:${W[k]||'var(--raise)'}">${k}</button>`).join(' ')} <button data-w="Foto">${ic('folder')} Foto</button></div>`;
+ page(`<div class="pf"><div class="bx pfh">${ban?`<img class="pfb" src="${ban}" alt="">`:'<div class="pfb"></div>'}<div class="pfi"><img src="${av||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2381b64c'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M9 11h6l2 9H7zM6 20h12v2H6z'/%3E%3C/svg%3E"}" alt="Foto"><div><h1>${esc(name)}</h1><p class="mut">${P&&P.country?esc(P.country)+', ':''}${d.h.length} partidas</p></div></div>
+ <div class="pfa"><button id="eav">${ic('user')} Trocar foto</button><button id="ebn">${ic('flag')} Trocar banner</button>${C&&C.user?`<button id="sair">${ic('x')} Sair da conta</button>`:''}</div>
+ <div class="pft">${[['geral','home','Visão geral'],['part','history','Partidas'],['est','chart','Estatísticas']].map(([k,i,t])=>`<button data-tb="${k}" class="${k===tab?'on':''}">${ic(i)} ${t}</button>`).join('')}</div></div>${body}</div>`);
+ q('#eav').onclick=()=>file(async u=>{await idb(id+'av',u);showProfile(tab)});
+ q('#ebn').onclick=()=>file(async u=>{await idb(id+'ban',u);showProfile(tab)});
+ if(q('#sair'))q('#sair').onclick=()=>{C.logout();pg.hidden=true};
+ qa('[data-tb]',b=>b.onclick=()=>showProfile(b.dataset.tb));
+ qa('[data-k]',b=>b.onclick=()=>showProfile('part',b.dataset.k));
+ qa('[data-g]',b=>b.onclick=()=>{pg.hidden=true;open_(d.h[b.dataset.g])});
+ qa('[data-f]',b=>b.onclick=()=>{const g=d.h[b.dataset.f];g.fav=!g.fav;store(d);showProfile(tab,filter)});
+ qa('[data-w]',b=>b.onclick=()=>{const k=b.dataset.w,set=()=>{localStorage.setItem('pc.wall',k);paint()};k==='Foto'?file(async u=>{await idb(id+'wall',u);set()}):set()});
+};
+
+/* partida com amigo: mostra o nick e a foto dele, não o Stockfish */
+const clock0=drawClk;
+drawClk=function(){clock0();if(!vs||!vs.online)return;
+ const o=vs.opp||vs.opponent||vs.friend||vs,nick=typeof o==='string'?o:o.username||o.nick||o.name||o.oppName||o.oppNick||vs.oppName||'Amigo',foto=o.avatar||o.photo||o.photoURL;
+ const top=flip?'w':'b',P=cl()&&cl().profile;
+ for(const[nm,av,k]of[['nTop','avTop',top],['nBot','avBot',top==='w'?'b':'w']]){const rival=k!==vs.color;$(nm).textContent=rival?nick:(P?P.username:'Você');
+  if(rival&&foto){const im=new Image();im.src=foto;im.style.cssText='width:100%;height:100%;object-fit:cover';$(av).replaceChildren(im)}}};
 }
 </script>
 </body>
