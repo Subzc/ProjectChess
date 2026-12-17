@@ -957,7 +957,11 @@ let secreto='',ultimo=null,pedido=0;
 const penal=f=>{dev=dev?Math.min(dev,f):f};
 const PECA={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
 const minhaVez=()=>vs&&!vs.online&&!over&&!rv&&S.turn!==vs.color;
-function falar(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=.95;speechSynthesis.speak(u)}
+/* escolhe a voz em português mais natural que o aparelho tiver */
+function vozBoa(){const nota=v=>(/natural|neural/i.test(v.name)?8:0)+(/premium|enhanced|aprimorada/i.test(v.name)?6:0)+(/google/i.test(v.name)?4:0)+(/francisca|antonio|luciana|felipe/i.test(v.name)?2:0)+(/pt[-_]BR/i.test(v.lang)?10:0);
+ return speechSynthesis.getVoices().filter(v=>/^pt/i.test(v.lang)).sort((a,b)=>nota(b)-nota(a))[0]}
+window.speechSynthesis&&speechSynthesis.getVoices();
+function falar(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';const v=vozBoa();if(v)u.voice=v;u.rate=1.3;speechSynthesis.speak(u)}
 /* a=1 ... h=8. Cada número = essa quantidade de toques curtos.
    Ordem: coluna e linha de saída, pausa maior, coluna e linha de chegada. */
 function vibrar(u){const n=['abcdefgh'.indexOf(u[0])+1,+u[1],'abcdefgh'.indexOf(u[2])+1,+u[3]],p=[];
@@ -973,7 +977,7 @@ function entregar(){if(!ultimo||!secreto||!minhaVez()||ultimo.s!==S)return;const
   if(secreto==='aba')document.title=txt;else if(secreto==='console')console.log(txt);else escrever(txt);return}
  const de=8*(8-u[1])+'abcdefgh'.indexOf(u[0]),t=(S.b[de]||'p').toLowerCase(),casa=q=>q[0].toUpperCase()+' '+q[1];
  if(t==='k'&&Math.abs('abcdefgh'.indexOf(u[0])-'abcdefgh'.indexOf(u[2]))===2)return falar(u[2]==='g'?'Roque pequeno':'Roque grande');
- falar(`${PECA[t]}, de ${casa(u.slice(0,2))}, para ${casa(u.slice(2,4))}${u[4]?', promova a '+PECA[u[4]]:''}`)}
+ falar(`${PECA[t]} do ${casa(u.slice(0,2))} pro ${casa(u.slice(2,4))}${u[4]?', promova a '+PECA[u[4]]:''}`)}
 async function soprar(){if(!secreto||!minhaVez())return;const s=S,n=++pedido;help=true;penal(.5);
  try{const r=await evalPos(s,14);if(r&&r.best&&S===s&&n===pedido){ultimo={s,u:r.best};entregar()}}catch(e){toast(ENG_ERR,'err')}}
 const troca0=$('code').onchange;
