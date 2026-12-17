@@ -1335,6 +1335,9 @@ const paint=async()=>{const k=localStorage.getItem('pc.wall')||'Padrão',img=k==
 paint();
 addEventListener('pointerdown',e=>{if(!e.target.closest('button'))return;const o=document.createElement('i');o.className='onda';o.style.left=e.clientX+'px';o.style.top=e.clientY+'px';document.body.append(o);setTimeout(()=>o.remove(),500)});
 
+/* ícone e mini tabuleiro próprios: os originais são locais de outro bloco */
+const ic=i=>`<svg class="i"><use href="#i-${i}"/></svg>`;
+const mini=mv=>{let X=fromFEN('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');for(const n of mv){const L=legal(X),m=L.find(x=>sanOf(X,x,L)===n.replace(/[+#]$/,''));if(!m)break;X=apply(X,m)}return `<div class="mini">${X.b.map((p,i)=>`<i class="${((i>>3)+i)&1?'d':''}">${p?pieceImg(p):''}</i>`).join('')}</div>`};
 showProfile=async function(tab,filter='all'){
  const T={geral:'Visão Geral',part:'Partidas',est:'Estatísticas',post:'Postagens',amig:'Amigos',prem:'Prêmios',club:'Clubes'};
  tab=T[tab]?tab:'geral';
