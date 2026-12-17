@@ -210,10 +210,12 @@ un = F.onSnapshot(r, d => {
   }
 });
 
+
 waiting = setTimeout(() => {
   $('iNo').onclick();
   toast('O convite expirou.');
 }, 120000);
+};
 }
 
 function incoming(id,x){const r=ref('invites',id),mine=x.color==='r'?'sorteadas':COR[x.color==='w'?'b':'w'];
