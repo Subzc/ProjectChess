@@ -1573,7 +1573,7 @@ summary=function(){ui()};})();
 <style>.pc.oculta{opacity:0!important}body.nevoa:not(.rv) #moves{visibility:hidden}</style>
 <script>
 /* ===== VARIANTES (contra o Stockfish; não mexem no Elo) ===== */
-(()=>{const M={colina:['Rei da Colina','Leve seu rei a uma das 4 casas do centro e vença na hora.'],xeques:['Três Xeques','Quem der o terceiro xeque vence.'],nevoa:['Névoa de Guerra','Você só vê as peças adversárias que as suas estão atacando.']};
+(()=>{const M={colina:['Rei da Colina','Leve seu rei a uma das 4 casas do centro e vença na hora.'],xeques:['Três Xeques','Quem der o terceiro xeque vence.'],nevoa:['Névoa de Guerra','Você só vê as peças adversárias que as suas estão atacando.'],dama:['Caça à Dama','Capturar a dama adversária vence na hora.'],cacada:['Caçada','O primeiro a capturar 6 peças vence.'],sobreviva:['Sobrevivência','Chegue ao seu 30º lance sem levar mate e você vence.']};
 let modo='';
 const ativo=()=>vs&&vs.online?'':modo;
 const bt=[...document.querySelectorAll('.card')].find(b=>b.textContent.includes('Variantes'));
@@ -1589,6 +1589,10 @@ const mvV=doMove;doMove=function(m){const quem=S.turn;mvV(m);const k=ativo();if(
  if(k==='nevoa'){if(vs&&quem===vs.color){last=null;renderHL()}return nevoa()}
  if(over||replay)return;const nome=quem==='w'?'Brancas':'Pretas';
  if(k==='colina'&&[27,28,35,36].includes(kingSq(S,quem)))return finish(`Rei no centro — ${nome} vencem`,'win',quem);
+ const rival=quem==='w'?'b':'w',doRival=S.b.filter(p=>p&&colorOf(p)===rival);
+ if(k==='dama'&&!doRival.some(p=>p.toLowerCase()==='q'))return finish(`Dama capturada — ${nome} vencem`,'win',quem);
+ if(k==='cacada'){const n=16-doRival.length;if(n>=6)return finish(`Sexta captura — ${nome} vencem`,'win',quem);if(last&&S.b[last.t])$('status').textContent+=` · Caçada: ${n} de 6 (${nome})`}
+ if(k==='sobreviva'&&quem===(vs?(vs.color==='w'?'b':'w'):'w')){const n=hist.filter((x,i)=>i%2===(quem==='w'?0:1)).length;if(n>=30)return finish(`Você sobreviveu 30 lances — ${nome} vencem`,'win',quem);if(n%5===0)toast(`Sobrevivência: ${n} de 30 lances`)}
  if(k==='xeques'){const n=hist.filter((x,i)=>i%2===(quem==='w'?0:1)&&/[+#]/.test(x)).length;
   if(n>=3)return finish(`Terceiro xeque — ${nome} vencem`,'win',quem);if(inCheck(S))toast(`${nome}: ${n} de 3 xeques`)}};
 const fim=finish;finish=function(...a){fim(...a);nevoa()};
