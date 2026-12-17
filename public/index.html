@@ -1319,6 +1319,12 @@ img.pfb{width:100%;object-fit:cover;animation:none;display:block}
 .pft{display:flex;border-top:1px solid var(--line);overflow:auto}.pft button{flex:1;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:13px;white-space:nowrap}.pft .on{border-color:var(--acc);color:var(--acc2)}
 .pfr{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.pfr div{background:var(--panel);border-radius:12px;padding:14px;border-bottom:4px solid var(--acc)}.pfr b{display:block;font-size:30px}.pfr .i{color:var(--acc2)}
 .pfw button{width:74px;height:46px;border:2px solid var(--line);border-radius:8px;color:#fff}
+.pf{max-width:1050px;margin:auto}.pfb{height:130px;animation:none}.pfi{padding:24px;align-items:flex-start}.pfi img{width:160px;height:160px;margin:0;border:0;border-radius:6px;background:#e6e5e3}.pfn{flex:1;min-width:220px}.pfn h1{margin:0;display:flex;gap:10px;align-items:center}.pfn input{background:none;border:0;padding:12px 0;width:100%;color:var(--mut)}.pfn p{margin-top:28px}
+.pfa{padding:0 24px 16px}.pfa[hidden]{display:none}.pft button{flex:none;padding:16px 18px}
+.pfg{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}.pfg main,.pfg aside{display:grid;gap:18px}.ct{text-align:center}.vz{display:grid;justify-items:center;gap:8px;padding:60px 10px;text-align:center;color:var(--mut)}.vz .i{width:36px;height:36px}
+.tema{height:62px;border:0;border-radius:8px;color:#fff;font-weight:800;display:flex;justify-content:space-between;align-items:center;padding:0 8px 0 12px;background:linear-gradient(90deg,#262421cc,#0000),repeating-conic-gradient(#769656 0 25%,#bbbca6 0 50%) 0 0/62px 62px}.tema span{font-size:22px;line-height:28px}.lg{width:100%;padding:12px}
+.fm{display:flex;gap:8px}.fm input{flex:1;min-width:0}.it{display:flex;gap:10px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+@media(max-width:800px){.pfg{grid-template-columns:1fr}.pfi img{width:100px;height:100px}}
 @media(prefers-reduced-motion:reduce){#pg *,.onda{animation:none!important}}
 </style>
 <script>
@@ -1330,30 +1336,53 @@ paint();
 addEventListener('pointerdown',e=>{if(!e.target.closest('button'))return;const o=document.createElement('i');o.className='onda';o.style.left=e.clientX+'px';o.style.top=e.clientY+'px';document.body.append(o);setTimeout(()=>o.remove(),500)});
 
 showProfile=async function(tab,filter='all'){
- tab=['geral','part','est'].includes(tab)?tab:'geral';
+ const T={geral:'Visão Geral',part:'Partidas',est:'Estatísticas',post:'Postagens',amig:'Amigos',prem:'Prêmios',club:'Clubes'};
+ tab=T[tab]?tab:'geral';
  const d=load(),C=cl(),P=C&&C.profile,id=uid(),name=P?P.username:'Convidado';
  const[ban,av]=await Promise.all([idb(id+'ban'),idb(id+'av')]);
+ const get=(k,v)=>{try{return JSON.parse(localStorage.getItem(k+id))||v}catch(e){return v}},put=(k,v)=>localStorage.setItem(k+id,JSON.stringify(v));
+ const am=get('pc.am',[]),po=get('pc.po',[]),st=localStorage.getItem('pc.st'+id)||'';
  const res=g=>g.result==='1/2-1/2'?'E':(g.result==='1-0')===(g.color!=='b')?'V':'D';
  const n={V:0,E:0,D:0};d.h.filter(g=>g.color).forEach(g=>n[res(g)]++);
+ const days=new Set(d.h.map(g=>new Date(g.at).toDateString())),x=new Date();let serie=0;
+ if(!days.has(x.toDateString()))x.setDate(x.getDate()-1);
+ while(days.has(x.toDateString())){serie++;x.setDate(x.getDate()-1)}
+ const born=(C&&C.user&&C.user.metadata&&C.user.metadata.creationTime)||(d.h.length&&Math.min(...d.h.map(g=>+new Date(g.at))));
  const F={all:['Todas',g=>1],fav:['Favoritas',g=>g.fav],online:['Ao vivo',g=>g.mode==='online'],bot:['Bot',g=>g.mode==='bot'],local:['Local',g=>g.mode==='local']};
+ const none=(i,t,s)=>`<div class="vz">${ic(i)}<b>${t}</b><span>${s}</span></div>`;
  const rows=l=>l.map(g=>{const i=d.h.indexOf(g),opp=g.mode==='bot'?'Stockfish '+g.botElo:esc(g.opp||(g.mode==='online'?'Adversário':'Segundo jogador'));
-  return`<div class="gh">${mini(g.moves)}<div><p><b>${opp}</b> ${g.result}</p><small>${Math.ceil(g.moves.length/2)} lances, ${new Date(g.at).toLocaleDateString('pt-BR')}${g.delta!=null?`, Elo ${g.delta>0?'+':''}${g.delta}`:''}</small></div><div class="ga"><button data-g="${i}">${ic('search')} Revisar</button><button data-f="${i}">${ic(g.fav?'check':'heart')} ${g.fav?'Favorita':'Favoritar'}</button></div></div>`}).join('')||'<p class="mut">Nenhuma partida aqui ainda. Jogue uma para ela aparecer.</p>';
- const IC={bullet:'zap',blitz:'fire',rapid:'clock',classical:'trophy'};
- const elo=`<div class="pfr">${['bullet','blitz','rapid','classical'].map(c=>`<div>${ic(IC[c])} ${CAT_N[c]}<b>${rating(d,c)}</b></div>`).join('')}</div>`;
- const tot=n.V+n.E+n.D,pc=x=>tot?Math.round(x/tot*100):0;
- const body=tab==='part'?`<div class="bx"><div class="gtabs">${Object.keys(F).map(k=>`<button data-k="${k}" class="${k===filter?'on':''}">${F[k][0]}</button>`).join('')}</div>${rows(d.h.filter(F[filter][1]).slice(0,30))}</div>`
-  :tab==='est'?`${elo}<div class="bx"><h3>Resultados</h3><p>${n.V} vitórias (${pc(n.V)}%), ${n.E} empates (${pc(n.E)}%), ${n.D} derrotas (${pc(n.D)}%)</p><div style="height:14px;border-radius:7px;background:linear-gradient(90deg,var(--ok) ${pc(n.V)}%,#888 0 ${pc(n.V)+pc(n.E)}%,var(--bad) 0)"></div></div>`
-  :`${elo}<div class="bx"><h3>Partidas recentes</h3>${rows(d.h.slice(0,5))}</div><div class="bx pfw"><h3>Fundo das abas</h3>${Object.keys(W).map(k=>`<button data-w="${k}" style="background:${W[k]||'var(--raise)'}">${k}</button>`).join(' ')} <button data-w="Foto">${ic('folder')} Foto</button></div>`;
- page(`<div class="pf"><div class="bx pfh">${ban?`<img class="pfb" src="${ban}" alt="">`:'<div class="pfb"></div>'}<div class="pfi"><img src="${av||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2381b64c'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M9 11h6l2 9H7zM6 20h12v2H6z'/%3E%3C/svg%3E"}" alt="Foto"><div><h1>${esc(name)}</h1><p class="mut">${P&&P.country?esc(P.country)+', ':''}${d.h.length} partidas</p></div></div>
- <div class="pfa"><button id="eav">${ic('user')} Trocar foto</button><button id="ebn">${ic('flag')} Trocar banner</button>${C&&C.user?`<button id="sair">${ic('x')} Sair da conta</button>`:''}</div>
- <div class="pft">${[['geral','home','Visão geral'],['part','history','Partidas'],['est','chart','Estatísticas']].map(([k,i,t])=>`<button data-tb="${k}" class="${k===tab?'on':''}">${ic(i)} ${t}</button>`).join('')}</div></div>${body}</div>`);
+  return`<div class="gh">${mini(g.moves)}<div><p><b>${opp}</b> ${g.result}</p><small>${Math.ceil(g.moves.length/2)} lances, ${new Date(g.at).toLocaleDateString('pt-BR')}</small></div><div class="ga"><button data-g="${i}">${ic('search')} Revisar</button><button data-f="${i}">${ic(g.fav?'check':'heart')} ${g.fav?'Favorita':'Favoritar'}</button></div></div>`}).join('')||none('pawn','Sem Histórico de Partida','Partidas finalizadas serão mostradas aqui');
+ const box=(t,h)=>`<div class="bx"><h3>${t}</h3>${h}</div>`;
+ const elo=`<div class="pfr">${[['bullet','zap'],['blitz','fire'],['rapid','clock'],['classical','trophy']].map(([c,i])=>`<div>${ic(i)} ${CAT_N[c]}<b>${rating(d,c)}</b></div>`).join('')}</div>`;
+ const form=(k,ph,b)=>`<form class="fm" data-add="${k}"><input required maxlength="200" placeholder="${ph}"><button>${b}</button></form>`;
+ const list=(k,l,e)=>l.map((t,i)=>`<p class="it"><span>${esc(t)}</span><button data-del="${k}:${i}" aria-label="Remover">${ic('x')}</button></p>`).join('')||e;
+ const body={
+  geral:()=>box('Partidas diárias (0)',`<p class="ct">Você não tem partidas diárias ativas. <button class="pri" id="jg">Jogar</button></p>`)+box(`Histórico de Partidas (${d.h.length})`,rows(d.h.slice(0,5))),
+  part:()=>box('Partidas',`<div class="gtabs">${Object.keys(F).map(k=>`<button data-k="${k}" class="${k===filter?'on':''}">${F[k][0]}</button>`).join('')}</div>${rows(d.h.filter(F[filter][1]).slice(0,30))}`),
+  est:()=>elo+box('Resultados',`<p>${n.V} vitórias, ${n.E} empates, ${n.D} derrotas</p>`),
+  post:()=>box('Postagens',form('pc.po','Escreva algo','Publicar')+list('pc.po',po,none('info','Nenhuma postagem','Suas postagens aparecem aqui'))),
+  amig:()=>box(`Amigos (${am.length})`,form('pc.am','Nome de usuário','Adicionar')+list('pc.am',am,none('users','Nenhum amigo','Adicione pelo nome de usuário'))),
+  prem:()=>box('Prêmios',[['Primeira partida',d.h.length>0],['Primeira vitória',n.V>0],['10 vitórias',n.V>=10],['Série de 7 dias',serie>=7]].map(([t,ok])=>`<p class="it" style="opacity:${ok?1:.4}">${ic(ok?'trophy':'flag')} <span>${t}</span></p>`).join('')),
+  club:()=>box('Clubes',none('home','Você não participa de clubes','Os clubes ainda não estão disponíveis no site'))}[tab]();
+ const flag=P&&P.country==='BR'?'<svg viewBox="0 0 32 22" width="32" height="22" role="img" aria-label="Brasil"><rect width="32" height="22" fill="#4f9d4a"/><path d="M16 3 29 11 16 19 3 11z" fill="#f4d03f"/><circle cx="16" cy="11" r="4.5" fill="#24408e"/></svg>':esc(P&&P.country||'');
+ const peao="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -1 30 26' fill='%23888'%3E%3Ccircle cx='12' cy='6' r='4'/%3E%3Cpath d='M8 10h8l-2 2 2 7H8l2-7zM5 20h14v3H5z'/%3E%3C/svg%3E";
+ page(`<div class="pf"><div class="bx pfh">${ban?`<img class="pfb" src="${ban}" alt="">`:''}<div class="pfi"><img src="${av||peao}" alt="Foto"><div class="pfn"><h1>${esc(name)} ${flag}</h1><input id="stx" placeholder="Insira um status aqui" value="${esc(st)}"><p class="mut">${born?`Entrou em <b>${new Date(born).toLocaleDateString('pt-BR',{dateStyle:'medium'})}</b> &nbsp; `:''}${am.length} Amigos &nbsp; <b>Online agora</b></p></div><button id="edit">Editar perfil</button></div>
+ <div class="pfa" hidden><button id="eav">${ic('user')} Trocar foto</button><button id="ebn">${ic('flag')} Trocar banner</button>${C&&C.user?`<button id="sair">${ic('x')} Sair da conta</button>`:''}<span class="pfw">Fundo: ${Object.keys(W).map(k=>`<button data-w="${k}" style="background:${W[k]||'var(--raise)'}">${k}</button>`).join(' ')} <button data-w="Foto">Foto</button></span></div>
+ <div class="pft">${Object.entries(T).map(([k,t])=>`<button data-tb="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</div></div>
+ <div class="pfg"><main>${body}</main><aside>${box(`${ic('fire')} Série de ${serie} ${serie===1?'Dia':'Dias'}`,'')}<button class="tema" id="tm">O seu tema<span>♛♝♟<br>♚♞♜</span></button>${box('Amigos','<p class="mut">Busque amigos pelo nome de usuário.</p><button class="lg" data-tb="amig">Adicionar Amigos</button>')}</aside></div></div>`);
+ q('#edit').onclick=()=>q('.pfa').hidden=!q('.pfa').hidden;
+ q('#stx').onchange=e=>localStorage.setItem('pc.st'+id,e.target.value);
  q('#eav').onclick=()=>file(async u=>{await idb(id+'av',u);showProfile(tab)});
  q('#ebn').onclick=()=>file(async u=>{await idb(id+'ban',u);showProfile(tab)});
  if(q('#sair'))q('#sair').onclick=()=>{C.logout();pg.hidden=true};
+ if(q('#jg'))q('#jg').onclick=()=>setup('casual');
+ q('#tm').onclick=()=>settings();
  qa('[data-tb]',b=>b.onclick=()=>showProfile(b.dataset.tb));
  qa('[data-k]',b=>b.onclick=()=>showProfile('part',b.dataset.k));
  qa('[data-g]',b=>b.onclick=()=>{pg.hidden=true;open_(d.h[b.dataset.g])});
  qa('[data-f]',b=>b.onclick=()=>{const g=d.h[b.dataset.f];g.fav=!g.fav;store(d);showProfile(tab,filter)});
+ qa('[data-add]',f=>f.onsubmit=e=>{e.preventDefault();const k=f.dataset.add,v=f.querySelector('input').value.trim();if(v){put(k,[v,...get(k,[])]);showProfile(tab)}});
+ qa('[data-del]',b=>b.onclick=()=>{const[k,i]=b.dataset.del.split(':'),l=get(k,[]);l.splice(+i,1);put(k,l);showProfile(tab)});
  qa('[data-w]',b=>b.onclick=()=>{const k=b.dataset.w,set=()=>{localStorage.setItem('pc.wall',k);paint()};k==='Foto'?file(async u=>{await idb(id+'wall',u);set()}):set()});
 };
 
