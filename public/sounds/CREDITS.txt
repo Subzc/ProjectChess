@@ -1,0 +1,2 @@
+Sons: derivados de "SFX Kit" (Wyzowl), CC0 1.0 (dominio publico), obtidos pelo pacote npm @fastmotion/sfx.
+Cada arquivo foi apenas cortado, normalizado e convertido para OGG; move/capture/castle/game-start sao misturas de dois sons do mesmo kit.
