@@ -153,6 +153,7 @@ function invite(f){if(live())return toast('Termine a partida atual primeiro.');
  $('iNo').onclick=()=>{if(id)F.updateDoc(ref('invites',id),{status:'cancelled'}).catch(()=>{});close()};
  $('iGo').onclick=async()=>{$('iGo').disabled=true;const r=F.doc(F.collection(db,'invites'));id=r.id;
  const convite = {
+  friendshipId: f.id,
   from: me(),
   to: u,
   fromName: cl().profile.username,
