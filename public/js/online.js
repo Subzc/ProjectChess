@@ -152,15 +152,38 @@ function invite(f){if(live())return toast('Termine a partida atual primeiro.');
  let id=null,un=null;const close=()=>{box.hidden=true;un&&un();clearTimeout(waiting)};
  $('iNo').onclick=()=>{if(id)F.updateDoc(ref('invites',id),{status:'cancelled'}).catch(()=>{});close()};
  $('iGo').onclick=async()=>{$('iGo').disabled=true;const r=F.doc(F.collection(db,'invites'));id=r.id;
-  console.log('CHECK CONVITE', {
+ const convite = {
   from: me(),
   to: u,
+  fromName: cl().profile.username,
+  fromElo: eloOf(sel.tc),
+  tc: sel.tc,
+  color: sel.color,
+  assist: sel.assist === '2'
+    ? 'codigos'
+    : sel.assist === '1',
+  status: 'pending',
+  match: '',
+  at: F.serverTimestamp()
+};
+
+console.log('CHECK CONVITE COMPLETO', {
+  ...convite,
   friendshipId: f.id,
   expectedId: chave(me(), u),
-  users: f.users,
-  status: f.status,
-  friendshipIdMatches: f.id === chave(me(), u)
+  friendshipUsers: f.users,
+  friendshipStatus: f.status,
+  checks: {
+    fromNameString: typeof convite.fromName === 'string',
+    tcString: typeof convite.tc === 'string',
+    colorValid: ['r', 'w', 'b'].includes(convite.color),
+    assistValid: [false, true, 'codigos'].includes(convite.assist),
+    friendshipIdMatches: f.id === chave(me(), u)
+  }
 });
+
+try {
+  await F.setDoc(r, convite);
   try{await F.setDoc(r,{from:me(),to:u,fromName:cl().profile.username,fromElo:eloOf(sel.tc),tc:sel.tc,color:sel.color,assist:sel.assist==='2'?'codigos':sel.assist==='1',status:'pending',match:'',at:F.serverTimestamp()})}catch(e){console.error('convite',e);close();return toast(`Não foi possível convidar (${e.code||e.message}).`,'err')}
   $('sum').textContent='Convite enviado. Aguardando a resposta…';
   un=F.onSnapshot(r,d=>{const x=d.data();if(x.status==='accepted'){close();$('fBar').hidden=true;leave();join(x.match)}else if(x.status==='declined'){close();toast('Convite recusado.')}});
