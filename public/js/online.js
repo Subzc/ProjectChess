@@ -16,14 +16,14 @@ document.head.append(css);
 
 const TCS=[['60+0','1 min','Bullet'],['120+1','2 | 1','Bullet'],['180+2','3 | 2','Blitz'],['300+0','5 min','Blitz'],['600+0','10 min','Rápida'],['900+10','15 | 10','Rápida']];
 const MSG=['Boa sorte!','Bom lance!','Ops…','Bom jogo!','Obrigado!'];
-let F,db,g=null,search=null,remote=false,flagAt=0;
+let PRJ='',F,db,g=null,search=null,remote=false,flagAt=0;
 
 async function fire(){if(db)return true;
  const C=cl();if(!C||!C.user||!C.profile){showAccount();return false}
  // usa a mesma versão do SDK que o cloud.js já carregou
  const url=performance.getEntriesByType('resource').map(e=>e.name).find(n=>/gstatic\.com\/firebasejs\/.+\/firebase-app\.js/.test(n));
  if(!url){toast('Não encontrei o Firebase carregado.','err');return false}
- const A=await import(url);F=await import(url.replace('firebase-app','firebase-firestore'));db=F.getFirestore(A.getApps()[0]);return true}
+ const A=await import(url);F=await import(url.replace('firebase-app','firebase-firestore'));db=F.getFirestore(A.getApps()[0]);PRJ=window.FB_PROJECT||A.getApps()[0].options.projectId||'';return true}
 const falha=(onde,e)=>{console.error(onde,e);toast(`Erro em ${onde}: ${e.code||e.message}`,'err')};
 const me=()=>cl().user.uid,ref=(c,id)=>F.doc(db,c,id);
 const key_=()=>'pc.on'+(cl()&&cl().user?cl().user.uid:'');
@@ -72,16 +72,25 @@ function sync(d){if(!g||!d)return;
  if(d.draw&&d.draw!==me()&&!over){$('bDraw').classList.add('on');toast('Empate oferecido. Toque em Empate para aceitar.')}g.draw=d.draw;
  if(d.status==='over'&&!over){remote=true;finish(d.reason,d.winner?'win':'draw',d.winner||undefined);remote=false}}
 const send=o=>g&&F.updateDoc(ref(g.trio?'trios':'live',g.id),o).catch(e=>console.warn(e));
-/* envio do lance com nova tentativa, e busca direta no servidor quando o ouvinte em tempo real atrasa */
-function pushMove(o,gg,n=0){F.updateDoc(ref('live',gg.id),o).catch(async e=>{console.warn('lance não enviado',e.code);if(g!==gg||over)return;
+/* lances por HTTPS direto (sem depender do canal em tempo real do SDK, que às vezes fica preso); o SDK segue como reserva */
+const RB=()=>`https://firestore.googleapis.com/v1/projects/${PRJ}/databases/(default)/documents`,canRest=()=>PRJ&&cl().user&&typeof cl().user.getIdToken==='function';
+const dec=v=>v.stringValue!==undefined?v.stringValue:v.integerValue!==undefined?+v.integerValue:v.doubleValue!==undefined?v.doubleValue:v.booleanValue!==undefined?v.booleanValue:v.arrayValue?(v.arrayValue.values||[]).map(dec):v.mapValue?Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,dec(x)])):null;
+async function restMove(o,id){const t=await cl().user.getIdToken(),n=Math.round,r=await fetch(RB()+':commit',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},
+ body:JSON.stringify({writes:[{update:{name:`projects/${PRJ}/databases/(default)/documents/live/${id}`,fields:{moves:{arrayValue:{values:o.moves.map(x=>({stringValue:x}))}},clk:{mapValue:{fields:{w:{integerValue:String(n(o.clk.w))},b:{integerValue:String(n(o.clk.b))}}}},draw:{stringValue:''}}},
+  updateMask:{fieldPaths:['moves','clk','draw']},currentDocument:{exists:true},updateTransforms:[{fieldPath:'lastAt',setToServerValue:'REQUEST_TIME'}]}]})});
+ if(!r.ok)throw new Error('http '+r.status)}
+async function pushMove(o,gg,n=0){
+ if(canRest())try{await restMove(o,gg.id);return}catch(e){console.warn('lance via HTTPS falhou, usando o SDK:',e.message)}
+ F.updateDoc(ref('live',gg.id),o).catch(async e=>{console.warn('lance não enviado',e.code);if(g!==gg||over)return;
  try{const d=(await F.getDocFromServer(ref('live',gg.id))).data();if(d&&d.moves.length>=o.moves.length)return sync(d)}catch(x){}
  if(n<4)setTimeout(()=>g===gg&&!over&&pushMove(o,gg,n+1),1000*(n+1));else toast('Seu lance não foi enviado. Confira a conexão.','err')})}
-async function pull(){if(!g||g.trio||over)return;const gg=g;try{const s=await F.getDocFromServer(ref('live',gg.id));if(g===gg&&s.exists())sync(s.data())}catch(e){}}
-setInterval(()=>{if(g&&!g.trio&&!over&&S.turn!==g.color)pull()},2500);
+let pulling=false,pt=0;
+async function pull(){if(!g||g.trio||over||pulling)return;const gg=g;pulling=true;try{let d;
+ if(canRest()){const r=await fetch(RB()+'/live/'+gg.id,{headers:{Authorization:'Bearer '+await cl().user.getIdToken()}});if(!r.ok)throw 0;d=dec({mapValue:{fields:(await r.json()).fields}})}
+ else d=(await F.getDocFromServer(ref('live',gg.id))).data();
+ if(g===gg&&d)sync(d)}catch(e){}pulling=false}
+setInterval(()=>{if(g&&!g.trio&&!over&&(S.turn!==g.color||++pt%4===0))pull()},1000);
 ['visibilitychange','focus','online'].forEach(ev=>addEventListener(ev,()=>{if(!document.hidden)pull()}));
-
-const baseNew=newGame,baseDo=doMove,baseFin=finish,baseUp=updUI,baseBot=botTurn,baseRec=recordGame,baseJudge=judge,baseHint=hint;
-const live=()=>g&&!over;
 doMove=m=>{const mineTurn=g&&!remote&&S.turn===g.color;
  if(mineTurn){const c={...clk};if(tcSec)c[S.turn]+=inc*1000;const o={moves:[...mv.map(uciOf),uciOf(m)],clk:c,lastAt:F.serverTimestamp(),draw:''};g.trio?send(o):pushMove(o,g)} // envia antes de desenhar
  try{baseDo(m)}finally{names();if(mineTurn)$('bDraw').classList.remove('on')}};
