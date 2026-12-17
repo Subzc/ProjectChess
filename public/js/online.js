@@ -115,10 +115,17 @@ const NOME={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
 window.ghostSend=async u=>{if(!u||!vs||(vs.online&&g?.assist!=='codigos')||!await fire())return;
  const de=8*(8-u[1])+'abcdefgh'.indexOf(u[0]),peca=NOME[(S.b[de]||'p').toLowerCase()];
  F.setDoc(F.doc(db,'users',me(),'assist','move'),{texto:`${u.slice(0,2)} → ${u.slice(2,4)}`,peca:peca+(u[4]?`, promova a ${NOME[u[4]]}`:''),at:F.serverTimestamp()}).catch(e=>falha('lance no celular',e))};
-/* no celular: abra o site com #espelho no fim do endereço, na mesma conta */
-if(location.hash==='#espelho'){const wait=setInterval(async()=>{if(!cl()||!cl().user||!cl().profile)return;clearInterval(wait);if(!await fire())return;
- const v=document.createElement('div');v.style.cssText='position:fixed;inset:0;z-index:999;background:#000;color:#d9b36c;display:grid;place-content:center;text-align:center;font:600 20px var(--sans)';v.textContent='Aguardando o lance…';document.body.append(v);
- F.onSnapshot(F.doc(db,'users',me(),'assist','move'),d=>{const x=d.data();if(x)v.innerHTML=`<div>${esc(x.peca)}</div><div style="font-size:64px">${esc(x.texto)}</div>`})},500)}
+/* no celular: abra o site com #espelho no fim do endereço (ex.: https://subzc.github.io/projectchess/#espelho), na mesma conta do computador */
+let mirror=null;const wantMirror=()=>/^#espelho\/?$/i.test(location.hash);
+function stopMirror(){if(!mirror)return;clearInterval(mirror.wait);mirror.un&&mirror.un();try{mirror.wl&&mirror.wl.release()}catch(e){}mirror.v&&mirror.v.remove();mirror=null}
+function startMirror(){if(mirror||!wantMirror())return;const m=mirror={};
+ // a tela preta só entra depois do login, para não cobrir o formulário de entrada
+ m.wait=setInterval(async()=>{const C=cl();if(!C||!C.user||!C.profile||m.busy)return;m.busy=true;
+  let ok=false;try{ok=await fire()}catch(e){console.error(e)}m.busy=false;if(!ok||mirror!==m)return;clearInterval(m.wait);
+  const v=m.v=document.createElement('div');v.id='mirror';v.style.cssText='position:fixed;inset:0;z-index:999;background:#000;color:#d9b36c;display:grid;place-content:center;text-align:center;font:600 20px var(--sans,sans-serif);padding:16px';v.textContent='Aguardando o lance…';document.body.append(v);
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>{m.wl=w}).catch(()=>{})}catch(e){} // mantém a tela acesa
+  m.un=F.onSnapshot(F.doc(db,'users',me(),'assist','move'),d=>{const x=d.data();if(x)v.innerHTML=`<div>${esc(x.peca)}</div><div style="font-size:64px">${esc(x.texto)}</div>`},e=>{v.textContent='Sem conexão com a conta ('+(e.code||e.message)+')';console.error('espelho',e)})},500)}
+addEventListener('hashchange',()=>{wantMirror()?startMirror():stopMirror()});startMirror();
 
 /* amigos e convites */
 let friends=[],seen={},started=false,waiting=null,socialUid=null,unsubs=[],beatT=null,curInv=null;
