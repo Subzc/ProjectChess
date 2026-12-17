@@ -60,7 +60,7 @@ function stop(){if(!search)return;clearInterval(search.iv);search.un&&search.un(
 
 async function join(id){stop();pend=false;closeModal();const d=(await F.getDoc(ref('live',id))).data(),color=d.w.uid===me()?'w':'b',opp=color==='w'?d.b:d.w;
  g={id,color,opp,tc:d.tc,chat:0,assist:d.assist,friend:!!d.invite};const t=$('tc');if(![...t.options].some(o=>o.value===d.tc))t.add(new Option(d.tc,d.tc));t.value=d.tc;
- rk=false;vs={color:color==='w'?'b':'w',elo:opp.elo,online:true};flip=color==='b';pg.hidden=true;baseNew();names();$('chat').hidden=false;$('bNew').disabled=t.disabled=true;
+ rk=false;vs={color:color==='w'?'b':'w',elo:opp.elo,online:true,opp};flip=color==='b';pg.hidden=true;baseNew();names();$('chat').hidden=false;$('bNew').disabled=t.disabled=true;
  toast(`Você joga de ${color==='w'?'brancas':'pretas'} contra ${opp.name}.${d.assist==='codigos'?' Códigos liberados para os dois.':''}`);$('code').value='';
  g.un=F.onSnapshot(ref('live',id),s=>sync(s.data()),()=>toast('Conexão com a partida perdida.','err'))}
 function names(){if(!g)return;const mine=`${cl().profile.username} (${eloOf(g.tc)})`,their=`${g.opp.name} (${g.opp.elo})`;$('nBot').textContent=mine;$('nTop').textContent=their}
