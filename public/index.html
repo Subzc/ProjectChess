@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>v3 · ProjectChess</title>
+<title>ProjectChess</title>
 <style>
 /* ===== 1. TOKENS E TEMAS — identidade "ébano e latão" ===== */
 :root{color-scheme:dark;--bg:#302e2b;--panel:#262421;--panel2:#2b2926;--raise:#3a3835;--raise2:#464340;--line:#3b3936;--ink:#f4f4f3;--mut:#a09d98;--acc:#81b64c;--acc2:#9fd35f;--onacc:#ffffff;--ok:#81b64c;--bad:#e5655b;--l:#eeeed2;--d:#769656;
@@ -1321,7 +1321,7 @@ img.pfb{width:100%;object-fit:cover;animation:none;display:block}
 .pfw button{width:74px;height:46px;border:2px solid var(--line);border-radius:8px;color:#fff}
 .pf{max-width:1050px;margin:auto}.pfb{height:130px;animation:none}.pfi{padding:24px;align-items:flex-start}.pfi img{width:160px;height:160px;margin:0;border:0;border-radius:6px;background:#e6e5e3}.pfn{flex:1;min-width:220px}.pfn h1{margin:0;display:flex;gap:10px;align-items:center}.pfn input{background:none;border:0;padding:12px 0;width:100%;color:var(--mut)}.pfn p{margin-top:28px}
 .pfa{padding:0 24px 16px}.pfa[hidden]{display:none}.pft button{flex:none;padding:16px 18px}
-.pfg{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}.pfg main,.pfg aside{display:grid;gap:18px}.ct{text-align:center}.vz{display:grid;justify-items:center;gap:8px;padding:60px 10px;text-align:center;color:var(--mut)}.vz .i{width:36px;height:36px}
+.pfg{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}.pfg>div{display:grid;gap:18px;min-width:0;align-content:start}#pg .pw:has(.pf),.pf{max-width:1240px}.pfm .bx{padding:22px}.pfm .gh{grid-template-columns:128px minmax(0,1fr) auto}.pfm .mini{width:128px;max-width:128px;margin:0;font-size:12px}.pfm .mini i{height:auto;aspect-ratio:1;line-height:1;min-width:0}.pfm .mini img{width:100%;height:100%}@media(max-width:560px){.pfm .gh{grid-template-columns:96px minmax(0,1fr)}.pfm .mini{width:96px}}.ct{text-align:center}.vz{display:grid;justify-items:center;gap:8px;padding:60px 10px;text-align:center;color:var(--mut)}.vz .i{width:36px;height:36px}
 .tema{height:62px;border:0;border-radius:8px;color:#fff;font-weight:800;display:flex;justify-content:space-between;align-items:center;padding:0 8px 0 12px;background:linear-gradient(90deg,#262421cc,#0000),repeating-conic-gradient(#769656 0 25%,#bbbca6 0 50%) 0 0/62px 62px}.tema span{font-size:22px;line-height:28px}.lg{width:100%;padding:12px}
 .fm{display:flex;gap:8px}.fm input{flex:1;min-width:0}.it{display:flex;gap:10px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
 @media(max-width:800px){.pfg{grid-template-columns:1fr}.pfi img{width:100px;height:100px}}
@@ -1372,7 +1372,7 @@ showProfile=async function(tab,filter='all'){
  page(`<div class="pf"><div class="bx pfh">${ban?`<img class="pfb" src="${ban}" alt="">`:''}<div class="pfi"><img src="${av||peao}" alt="Foto"><div class="pfn"><h1>${esc(name)} ${flag}</h1><input id="stx" placeholder="Insira um status aqui" value="${esc(st)}"><p class="mut">${born?`Entrou em <b>${new Date(born).toLocaleDateString('pt-BR',{dateStyle:'medium'})}</b> &nbsp; `:''}${am.length} Amigos &nbsp; <b>Online agora</b></p></div><button id="edit">Editar perfil</button></div>
  <div class="pfa" hidden><button id="eav">${ic('user')} Trocar foto</button><button id="ebn">${ic('flag')} Trocar banner</button>${C&&C.user?`<button id="sair">${ic('x')} Sair da conta</button>`:''}<span class="pfw">Fundo: ${Object.keys(W).map(k=>`<button data-w="${k}" style="background:${W[k]||'var(--raise)'}">${k}</button>`).join(' ')} <button data-w="Foto">Foto</button></span></div>
  <div class="pft">${Object.entries(T).map(([k,t])=>`<button data-tb="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</div></div>
- <div class="pfg"><main>${body}</main><aside>${box(`${ic('fire')} Série de ${serie} ${serie===1?'Dia':'Dias'}`,'')}<button class="tema" id="tm">O seu tema<span>♛♝♟<br>♚♞♜</span></button>${box('Amigos','<p class="mut">Busque amigos pelo nome de usuário.</p><button class="lg" data-tb="amig">Adicionar Amigos</button>')}</aside></div></div>`);
+ <div class="pfg"><div class="pfm">${body}</div><div class="pfs">${box(`${ic('fire')} Série de ${serie} ${serie===1?'Dia':'Dias'}`,'')}<button class="tema" id="tm">O seu tema<span>♛♝♟<br>♚♞♜</span></button>${box('Amigos','<p class="mut">Busque amigos pelo nome de usuário.</p><button class="lg" data-tb="amig">Adicionar Amigos</button>')}</div></div></div>`);
  q('#edit').onclick=()=>q('.pfa').hidden=!q('.pfa').hidden;
  q('#stx').onchange=e=>localStorage.setItem('pc.st'+id,e.target.value);
  q('#eav').onclick=()=>file(async u=>{await idb(id+'av',u);showProfile(tab)});
