@@ -91,6 +91,8 @@ async function pull(){if(!g||g.trio||over||pulling)return;const gg=g;pulling=tru
  if(g===gg&&d)sync(d)}catch(e){}pulling=false}
 setInterval(()=>{if(g&&!g.trio&&!over&&(S.turn!==g.color||++pt%4===0))pull()},1000);
 ['visibilitychange','focus','online'].forEach(ev=>addEventListener(ev,()=>{if(!document.hidden)pull()}));
+const baseNew=newGame,baseDo=doMove,baseFin=finish,baseUp=updUI,baseBot=botTurn,baseRec=recordGame,baseJudge=judge,baseHint=hint;
+const live=()=>g&&!over;
 doMove=m=>{const mineTurn=g&&!remote&&S.turn===g.color;
  if(mineTurn){const c={...clk};if(tcSec)c[S.turn]+=inc*1000;const o={moves:[...mv.map(uciOf),uciOf(m)],clk:c,lastAt:F.serverTimestamp(),draw:''};g.trio?send(o):pushMove(o,g)} // envia antes de desenhar
  try{baseDo(m)}finally{names();if(mineTurn)$('bDraw').classList.remove('on')}};
