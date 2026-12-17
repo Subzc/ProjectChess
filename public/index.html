@@ -889,7 +889,7 @@ recordGame=function(text,kind,winner){if(replay||!hist.length)return;
  if(vs){rec.color=color;rec.botElo=Math.round(vs.elo)}
  const loc={...rec,at:Date.now()};
  if(vs&&(dev||rk&&!help)){const me=rating(d,cat),sc=winner?(winner===color?1:0):.5;
-  const nv=Math.max(100,Math.round(me+(dev?8:32)*(sc-1/(1+10**((vs.elo-me)/400)))));d.r[cat]=nv;loc.delta=nv-me;
+  const nv=Math.max(100,Math.round(me+32*(sc-1/(1+10**((vs.elo-me)/400)))*(dev&&sc>1/(1+10**((vs.elo-me)/400))?dev:1)));d.r[cat]=nv;loc.delta=nv-me;
   setTimeout(()=>toast(`Elo ${CAT_N[cat]}: ${me} → ${nv}`),1200)}
  d.h.unshift(loc);d.h=d.h.slice(0,100);store(d);
  const C=cl();if(C&&C.user&&C.profile)C.saveGame(rec).catch(e=>toast('Salvo só neste navegador. Erro na nuvem: '+e.message,'err'))};
@@ -926,11 +926,44 @@ const xb=document.createElement('div');xb.id='xb';xb.innerHTML='<button id="bHin
 const ghost=()=>$('code').value.trim().toLowerCase()==='fantasma',cheat=()=>ghost()||$('code').value.trim().toLowerCase()==='immortal';
 async function hint(auto){if(!vs||over||rv||S.turn===vs.color){if(!auto)toast('A dica vale na sua vez, contra o Stockfish.');return}
  if(rk&&!cheat()){toast('Na competitiva não há dicas.');return}
- const s=S;help=true;if(cheat())dev=true;try{const r=await evalPos(s,14);if(r&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}}
+ const s=S;help=true;if(cheat())penal(.65);try{const r=await evalPos(s,14);if(r&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}}
 $('bHint').onclick=()=>hint();
-$('code').onchange=()=>{if(cheat()&&vs){toast(vs.online?'Online, os códigos só valem no modo Códigos liberados.':'Modo dev ativo: esta partida vale 75% menos Elo.');hint(true)}else if($('code').value)toast('Código inválido ou partida sem Stockfish.','err')};
+$('code').onchange=()=>{if(cheat()&&vs){toast(vs.online?'Online, os códigos só valem no modo Códigos liberados.':'Modo dev ativo: o Elo ganho nesta partida é 35% menor.');hint(true)}else if($('code').value)toast('Código inválido ou partida sem Stockfish.','err')};
 const mv0=doMove;doMove=function(m){drawArrow(null);mv0(m);if(!replay&&cheat())hint(true)};
-const co0=renderCo;renderCo=function(){co0();if(!hist.length){help=false;dev=false;drawArrow(null);setTimeout(()=>{if(cheat())hint(true)},300)}};
+const co0=renderCo;renderCo=function(){co0();if(!hist.length){help=false;dev=false;drawArrow(null);setTimeout(()=>{if(cheat())hint(true);soprar()},300)}};
+/* ===== CÓDIGOS SECRETOS (só contra o Stockfish): o lance não aparece na tela =====
+   sussurro = fala o lance (computador ou celular, de preferência com fone)
+   pulso    = vibra o lance (celular Android)
+   Repetir: tecla R ou toque na linha de status. Desligar: digite off. */
+let secreto='',ultimo=null,pedido=0;
+const penal=f=>{dev=dev?Math.min(dev,f):f};
+const PECA={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
+const minhaVez=()=>vs&&!vs.online&&!over&&!rv&&S.turn!==vs.color;
+function falar(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=.95;speechSynthesis.speak(u)}
+/* a=1 ... h=8. Cada número = essa quantidade de toques curtos.
+   Ordem: coluna e linha de saída, pausa maior, coluna e linha de chegada. */
+function vibrar(u){const n=['abcdefgh'.indexOf(u[0])+1,+u[1],'abcdefgh'.indexOf(u[2])+1,+u[3]],p=[];
+ n.forEach((q,i)=>{for(let k=0;k<q;k++)p.push(120,k<q-1?160:i===1?1600:800)});p.pop();navigator.vibrate&&navigator.vibrate(p)}
+function entregar(){if(!ultimo||!secreto||!minhaVez()||ultimo.s!==S)return;const u=ultimo.u;
+ if(secreto==='pulso')return vibrar(u);
+ const de=8*(8-u[1])+'abcdefgh'.indexOf(u[0]),t=(S.b[de]||'p').toLowerCase(),casa=q=>q[0].toUpperCase()+' '+q[1];
+ if(t==='k'&&Math.abs('abcdefgh'.indexOf(u[0])-'abcdefgh'.indexOf(u[2]))===2)return falar(u[2]==='g'?'Roque pequeno':'Roque grande');
+ falar(`${PECA[t]}, de ${casa(u.slice(0,2))}, para ${casa(u.slice(2,4))}${u[4]?', promova a '+PECA[u[4]]:''}`)}
+async function soprar(){if(!secreto||!minhaVez())return;const s=S,n=++pedido;help=true;penal(.5);
+ try{const r=await evalPos(s,14);if(r&&r.best&&S===s&&n===pedido){ultimo={s,u:r.best};entregar()}}catch(e){toast(ENG_ERR,'err')}}
+const troca0=$('code').onchange;
+$('code').onchange=()=>{const c=$('code').value.trim().toLowerCase();
+ if(c==='off'){secreto='';$('code').value='';window.speechSynthesis&&speechSynthesis.cancel();navigator.vibrate&&navigator.vibrate(0);return}
+ if(c!=='sussurro'&&c!=='pulso'){secreto='';return troca0()}
+ $('code').value='';$('code').blur();
+ if(!vs||vs.online){toast('Código válido só contra o Stockfish.','err');return}
+ if(c==='pulso'&&!navigator.vibrate){toast('Este aparelho não permite vibração. Use o outro código.','err');return}
+ secreto=c;
+ if(c==='sussurro')falar('Ativado');else navigator.vibrate(400);
+ setTimeout(soprar,1300)};
+const mvS=doMove;doMove=function(m){pedido++;window.speechSynthesis&&speechSynthesis.cancel();navigator.vibrate&&navigator.vibrate(0);mvS(m);if(!replay)soprar()};
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey&&!/INPUT|TEXTAREA/.test(e.target.tagName))entregar()});
+$('status').addEventListener('click',entregar);
 </script>
 <script src="js/jogadores-teste.js"></script>
 <script>
