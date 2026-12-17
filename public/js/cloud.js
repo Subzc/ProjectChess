@@ -9,13 +9,12 @@ import {
   getFirestore, doc, getDoc, updateDoc, writeBatch, collection, query, where, orderBy, limit, getDocs,
   serverTimestamp, addDoc, deleteDoc, setDoc
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import * as FS from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 
 const configured = !!firebaseConfig.apiKey && !/COLE_AQUI/.test(firebaseConfig.apiKey) && !/COLE_AQUI/.test(firebaseConfig.appId);
 const CATS = ['bullet', 'blitz', 'rapid', 'classical'];
 const DEFAULT_RATINGS = () => Object.fromEntries(CATS.map(c => [c, { r: 1500, rd: 350, vol: 0.06, n: 0 }]));
-const SETTING_KEYS = ['sound', 'master', 'fx', 'bt', 'ps', 'bg', 'anim', 'coords', 'hints', 'moves', 'curve'];
+const SETTING_KEYS = ['sound', 'master', 'fx', 'bt', 'ps', 'bg', 'anim', 'coords', 'hints', 'moves'];
 const listeners = new Set();
 const Cloud = {
   configured, user: null, profile: null, ready: false, CATS,
@@ -39,7 +38,6 @@ Cloud.errorMessage = msg;
 if (!configured) { Cloud.ready = true; Cloud._emit() }
 else {
   const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
-  Cloud.db = db; Cloud.fs = FS; // usados pelo online.js (amigos, convites, partidas)
   setPersistence(auth, browserLocalPersistence).catch(() => { }); // sessão persiste entre visitas
   const refresh = async () => {
     const u = auth.currentUser; Cloud.user = u ? { uid: u.uid, email: u.email } : null; Cloud.profile = null;
@@ -51,17 +49,56 @@ else {
   Cloud.usernameFree = async n => { const s = await getDoc(doc(db, 'usernames', n.toLowerCase())); return !s.exists() };
   Cloud.signUp = async ({ email, password, username, country }) => {
     if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) throw new Error('Nome de jogador: 3 a 20 letras, números ou _.');
+    console.log("[TESTE] Verificando username...");
     const livre = await Cloud.usernameFree(username);
-    if (!livre) throw new Error('Esse nome de usuário já está em uso.');
+    console.log("[TESTE] Username disponível:", livre);
+    if (!livre) throw new Error("Esse nome de usuário já está em uso.");
+    console.log("[TESTE] Verificação concluída. Criando conta...");
     const cred = await createUserWithEmailAndPassword(auth, email, password), u = cred.user;
     try {
-      const lower = username.toLowerCase(), b = writeBatch(db);
-      b.set(doc(db, 'usernames', lower), { uid: u.uid });
-      b.set(doc(db, 'users', u.uid), { username, usernameLower: lower, country: country || '', createdAt: serverTimestamp() });
+      console.log("[DIAGNÓSTICO]", {
+        uid: u.uid,
+        authUid: auth.currentUser?.uid,
+        username,
+        usernameLower: username.toLowerCase(),
+        country,
+        createdAt: "serverTimestamp()"
+      });
+      console.log("UID:", u.uid);
+      console.log("AUTH UID:", auth.currentUser?.uid);
+      console.log("USERNAME:", username);
+      console.log("USERNAME LOWER:", username.toLowerCase());
+      console.log("COUNTRY:", JSON.stringify(country));
+      console.log("COUNTRY TYPE:", typeof country);
+      const b = writeBatch(db);
+      const lower = username.toLowerCase();
+
+      console.log("[TESTE] UID autenticado:", u.uid);
+      console.log("[TESTE] Criando username e perfil...");
+
+      b.set(doc(db, 'usernames', lower), {
+        uid: u.uid
+      });
+
+      b.set(doc(db, 'users', u.uid), {
+        username,
+        usernameLower: lower,
+        country: country || '',
+        createdAt: serverTimestamp()
+      });
+
+      console.log("[TESTE] Enviando batch...");
+
       await b.commit();
-      await updateProfile(u, { displayName: username }).catch(() => { });
+
+      console.log("[TESTE] Cadastro concluído!");
+
+      await updateProfile(u, {
+        displayName: username
+      }).catch(() => { });
+
     } catch (e) {
-      console.error('Falha ao criar perfil:', e.code, e.message);
+      console.error("[ERRO NO BATCH]", e.code, e.message);
       await u.delete().catch(() => { });
       throw e;
     }
