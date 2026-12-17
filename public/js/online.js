@@ -72,10 +72,19 @@ function sync(d){if(!g||!d)return;
  if(d.draw&&d.draw!==me()&&!over){$('bDraw').classList.add('on');toast('Empate oferecido. Toque em Empate para aceitar.')}g.draw=d.draw;
  if(d.status==='over'&&!over){remote=true;finish(d.reason,d.winner?'win':'draw',d.winner||undefined);remote=false}}
 const send=o=>g&&F.updateDoc(ref(g.trio?'trios':'live',g.id),o).catch(e=>console.warn(e));
+/* envio do lance com nova tentativa, e busca direta no servidor quando o ouvinte em tempo real atrasa */
+function pushMove(o,gg,n=0){F.updateDoc(ref('live',gg.id),o).catch(async e=>{console.warn('lance não enviado',e.code);if(g!==gg||over)return;
+ try{const d=(await F.getDocFromServer(ref('live',gg.id))).data();if(d&&d.moves.length>=o.moves.length)return sync(d)}catch(x){}
+ if(n<4)setTimeout(()=>g===gg&&!over&&pushMove(o,gg,n+1),1000*(n+1));else toast('Seu lance não foi enviado. Confira a conexão.','err')})}
+async function pull(){if(!g||g.trio||over)return;const gg=g;try{const s=await F.getDocFromServer(ref('live',gg.id));if(g===gg&&s.exists())sync(s.data())}catch(e){}}
+setInterval(()=>{if(g&&!g.trio&&!over&&S.turn!==g.color)pull()},2500);
+['visibilitychange','focus','online'].forEach(ev=>addEventListener(ev,()=>{if(!document.hidden)pull()}));
 
 const baseNew=newGame,baseDo=doMove,baseFin=finish,baseUp=updUI,baseBot=botTurn,baseRec=recordGame,baseJudge=judge,baseHint=hint;
 const live=()=>g&&!over;
-doMove=m=>{const mineTurn=g&&!remote&&S.turn===g.color;baseDo(m);names();if(mineTurn){$('bDraw').classList.remove('on');send({moves:mv.map(uciOf),clk:{...clk},lastAt:F.serverTimestamp(),draw:''})}};
+doMove=m=>{const mineTurn=g&&!remote&&S.turn===g.color;
+ if(mineTurn){const c={...clk};if(tcSec)c[S.turn]+=inc*1000;const o={moves:[...mv.map(uciOf),uciOf(m)],clk:c,lastAt:F.serverTimestamp(),draw:''};g.trio?send(o):pushMove(o,g)} // envia antes de desenhar
+ try{baseDo(m)}finally{names();if(mineTurn)$('bDraw').classList.remove('on')}};
 botTurn=()=>vs&&vs.online?undefined:baseBot();
 judge=(...a)=>live()?undefined:baseJudge(...a);
 hint=(...a)=>{if(!live())return baseHint(...a);if(g.assist==='codigos'&&cheat())return treino(ghost(),!a[0]);if(g.assist&&!a[0])return treino(false,true);if(!a[0])toast('Sem dicas nesta partida.')};
