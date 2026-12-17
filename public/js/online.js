@@ -96,7 +96,8 @@ doMove=m=>{const mineTurn=g&&!remote&&S.turn===g.color;
  try{baseDo(m)}finally{names();if(mineTurn)$('bDraw').classList.remove('on')}};
 botTurn=()=>vs&&vs.online?undefined:baseBot();
 judge=(...a)=>live()?undefined:baseJudge(...a);
-hint=(...a)=>{if(!live())return baseHint(...a);if(g.assist==='codigos'&&cheat())return treino(ghost(),!a[0]);if(g.assist&&!a[0])return treino(false,true);if(!a[0])toast('Sem dicas nesta partida.')};
+const codesOk=()=>!!g&&(g.friend||g.trio||g.assist==='codigos');window.codesOk=codesOk; // entre amigos os códigos valem em qualquer modo
+hint=(...a)=>{if(!live())return baseHint(...a);if(codesOk()&&cheat())return treino(ghost(),!a[0]);if(g.assist&&!a[0])return treino(false,true);if(!a[0])toast('Sem dicas nesta partida.')};
 recordGame=(...a)=>g?undefined:baseRec(...a);
 updUI=()=>{baseUp();if(live()){$('bAn').disabled=true;$('bDraw').disabled=false;$('bDraw').title='Oferecer ou aceitar empate'}};
 finish=(text,kind,winner)=>{if(!g)return baseFin(text,kind,winner);
@@ -122,7 +123,7 @@ $('cOn').onclick=lobby;addEventListener('pagehide',stop);
 
 /* modo fantasma (só contra o Stockfish): o melhor lance vai para o celular, sem seta */
 const NOME={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
-window.ghostSend=async u=>{if(!u||!vs||(vs.online&&g?.assist!=='codigos')||!await fire())return;
+window.ghostSend=async u=>{if(!u||!vs||(vs&&vs.online&&!codesOk())||!await fire())return;
  const de=8*(8-u[1])+'abcdefgh'.indexOf(u[0]),peca=NOME[(S.b[de]||'p').toLowerCase()];
  F.setDoc(F.doc(db,'users',me(),'assist','move'),{texto:`${u.slice(0,2)} - ${u.slice(2,4)}`,peca:peca+(u[4]?`, promova a ${NOME[u[4]]}`:''),at:F.serverTimestamp()}).catch(e=>falha('lance no celular',e))};
 /* no celular: abra o site com #espelho no fim do endereço (ex.: https://subzc.github.io/projectchess/#espelho), na mesma conta do computador */
@@ -174,7 +175,7 @@ function invite(f,pv){if(live())return toast('Termine a partida atual primeiro.'
  const u=other(f),sel={assist:(pv===undefined?window.VPREF:pv)?'2':'0',tc:'300+0',color:'r',variant:(pv===undefined?window.VPREF:pv)||''},box=$('inv');
  const grp=(k,list)=>`<div class="og">${list.map(([v,t,s])=>`<button data-k="${k}" data-v="${v}" class="${sel[k]===v?'on':''}"><b>${t}</b><small>${s}</small></button>`).join('')}</div>`;
  box.innerHTML=`<div class="iw"><h1>Desafiar ${esc(f.names[u])}</h1><div class="vs"><span><b>${esc(cl().profile.username)}</b>você</span><em>×</em><span><b>${esc(f.names[u])}</b>seu amigo</span></div>
- <h3>Modo</h3>${grp('assist',[['0','Partida justa','Sem dicas nem análise durante o jogo'],['1','Treino','Os dois podem pedir dica, com seta no tabuleiro'],['2','Códigos liberados','Os dois podem usar immortal e fantasma']])}
+ <h3>Modo</h3>${grp('assist',[['0','Partida justa','Sem botão de dica. Os códigos continuam valendo entre amigos'],['1','Treino','Os dois podem pedir dica, com seta no tabuleiro'],['2','Códigos liberados','Os dois podem usar immortal e fantasma']])}
  <h3>Variante</h3>${grp('variant',[['','Xadrez normal','Regras clássicas'],...Object.entries(window.VM||{}).map(([k,[n,d]])=>[k,n,d])])}
  <h3>Tempo</h3>${grp('tc',TCS.map(([v,l,c])=>[v,l,c]))}<h3>Suas peças</h3>${grp('color',[['w','Brancas','Você começa'],['b','Pretas','Seu amigo começa'],['r','Sorteio','Decidido ao aceitar']])}
  <p id="sum"></p><div class="ctl"><button class="pri" id="iGo">Enviar convite</button><button id="iNo">Cancelar</button></div></div>`;
@@ -251,7 +252,7 @@ waiting = setTimeout(() => {
 }
 
 function incoming(id,x){const r=ref('invites',id),mine=x.color==='r'?'sorteadas':COR[x.color==='w'?'b':'w'];
- modal(`<h2>${esc(x.fromName)} desafiou você</h2>${x.variant&&window.VM&&VM[x.variant]?`<p><b>Variante: ${esc(VM[x.variant][0])}.</b> ${esc(VM[x.variant][1])}</p>`:''}<p>${x.assist==='codigos'?'<b>Códigos liberados:</b> os dois podem usar immortal (seta) e fantasma (lance no celular, sem o outro ver).':x.assist?'Treino: os dois podem pedir dica.':'Partida justa, sem dicas.'}</p><p>Tempo: ${TCS.find(t=>t[0]===x.tc)?.[1]||esc(x.tc)}. Suas peças: ${mine}.</p><div class="ctl"><button class="pri" id="yes">Aceitar</button><button id="no">Recusar</button></div>`);
+ modal(`<h2>${esc(x.fromName)} desafiou você</h2>${x.variant&&window.VM&&VM[x.variant]?`<p><b>Variante: ${esc(VM[x.variant][0])}.</b> ${esc(VM[x.variant][1])}</p>`:''}<p>${x.assist==='codigos'?'<b>Códigos liberados:</b> os dois podem usar immortal (seta) e fantasma (lance no celular, sem o outro ver).':x.assist?'Treino: os dois podem pedir dica.':'Partida justa, sem botão de dica. Os códigos continuam valendo entre amigos.'}</p><p>Tempo: ${TCS.find(t=>t[0]===x.tc)?.[1]||esc(x.tc)}. Suas peças: ${mine}.</p><div class="ctl"><button class="pri" id="yes">Aceitar</button><button id="no">Recusar</button></div>`);
  $('no').onclick=()=>{closeModal();F.updateDoc(r,{status:'declined'}).catch(()=>{})};
  $('yes').onclick=async()=>{if(live())return toast('Termine a partida atual primeiro.');closeModal();leave();stop();
   const L=F.doc(F.collection(db,'live')),a={uid:x.from,name:x.fromName,elo:x.fromElo},b={uid:me(),name:cl().profile.username,elo:eloOf(x.tc)},c=x.color==='r'?(Math.random()<.5?'w':'b'):x.color,[w,k]=c==='w'?[a,b]:[b,a],ms=+x.tc.split('+')[0]*1000;
