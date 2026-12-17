@@ -1143,9 +1143,10 @@ const IC={bot:svg('<rect x="3" y="4" width="18" height="13" rx="3" fill="#7fb2e5
  friend:svg('<g fill="#e0a070"><circle cx="8" cy="8" r="3.5"/><path d="M2 20q0-8 6-8t6 8z"/></g><g fill="#b97a4f"><circle cx="17" cy="9" r="3"/><path d="M13 20q0-7 4-7t5 7z"/></g>'),
  chart:svg('<path d="M3 12h5v9H3z" fill="#3b8fd4"/><path d="M10 4h5v17h-5z" fill="#56b4f0"/><path d="M17 9h5v12h-5z" fill="#2f6fa8"/>'),
  folder:svg('<path d="M2 5h8l2 3h10v12H2z" fill="#c8922a"/><path d="M2 10h20v10H2z" fill="#f2cf7a"/>'),
+ dice:svg('<rect x="3" y="3" width="18" height="18" rx="4" fill="#9b8cd9"/><g fill="#fff"><circle cx="8" cy="8" r="1.7"/><circle cx="16" cy="8" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="8" cy="16" r="1.7"/><circle cx="16" cy="16" r="1.7"/></g>'),
  user:svg('<rect x="2" y="2" width="20" height="20" rx="4" fill="#ddd"/><g fill="#888"><circle cx="12" cy="9" r="4"/><path d="M5 20q1-7 7-7t7 7z"/></g>')};
 document.querySelectorAll('nav .sub').forEach(x=>x.remove());
-const MENUS={bPlay:[['bot','Sem classificação',()=>mode(false)],['medal','Competitiva',()=>mode(true)],['pawn','Contra o Stockfish',()=>setup('casual')],['friend','Jogar com um amigo',()=>setup('friend')],0,['chart','Ranking',()=>showRank()],['folder','Histórico de partidas',()=>showProfile('part')]],
+const MENUS={bPlay:[['bot','Sem classificação',()=>mode(false)],['medal','Competitiva',()=>mode(true)],['pawn','Contra o Stockfish',()=>setup('casual')],['friend','Jogar com um amigo',()=>setup('friend')],['dice','Variantes',()=>window.abrirVariantes&&window.abrirVariantes()],0,['chart','Ranking',()=>showRank()],['folder','Histórico de partidas',()=>showProfile('part')]],
  bProf:[['user','Meu perfil',()=>showProfile()],['chart','Estatísticas',()=>showProfile('est')],['folder','Histórico de partidas',()=>showProfile('part')]],
  bAnN:[['folder','Partidas salvas',()=>showProfile('part')]]};
 let flyT;const closeFly=()=>{clearTimeout(flyT);document.querySelectorAll('.fly').forEach(f=>f.hidden=true)};
@@ -1375,11 +1376,12 @@ function renderNp(){const d=load(),el=$('np');
  <button class="nb" id="nRk">${I('trophy')}Competitiva</button>
  <button class="nb" disabled>${I('grad')}Jogar contra o Treinador <small>Em breve</small></button>
  <button class="nmore" id="nMo" aria-label="Mais opções">${I('chv')}</button>
- <div class="nx" id="nX"><button class="nb" id="nRn">${I('chart')}Ranking</button><button class="nb" id="nHi">${I('hist')}Histórico de partidas</button><button class="nb" disabled>${I('dice')}Variantes <small>Em breve</small></button></div>`;
+ <div class="nx" id="nX"><button class="nb" id="nRn">${I('chart')}Ranking</button><button class="nb" id="nHi">${I('hist')}Histórico de partidas</button><button class="nb" id="nVa">${I('dice')}Variantes</button></div>`;
  const g=id=>el.querySelector(id),sel=g('#nT');
  sel.onchange=()=>g('#nTl').textContent=lbl(sel.value);
  g('#nBk').onclick=()=>{scr=null};
  g('#nFr').onclick=()=>setup('friend');g('#nBt').onclick=()=>setup('casual');g('#nRk').onclick=()=>setup('rank');
+ if(g('#nVa'))g('#nVa').onclick=()=>window.abrirVariantes&&window.abrirVariantes();
  g('#nRn').onclick=()=>showRank();g('#nHi').onclick=()=>showProfile('all');
  g('#nMo').onclick=()=>{g('#nMo').classList.toggle('open');g('#nX').classList.toggle('open')};
  g('#nGo').onclick=()=>{const v=sel.value,[a,b]=v.split('+').map(Number),elo=rating(load(),catOf(a,b)),c=Math.random()<.5?'w':'b',t=$('tc');
@@ -1578,8 +1580,9 @@ let modo='';
 const ativo=()=>vs&&vs.online?'':modo;
 const bt=[...document.querySelectorAll('.card')].find(b=>b.textContent.includes('Variantes'));
 if(!bt)return;bt.disabled=false;bt.title='';bt.querySelector('.soon')?.remove();
-bt.onclick=()=>{modal(`<h2>Variantes</h2>${Object.entries(M).map(([k,[n,d]])=>`<button data-mo="${k}" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>${n}</b><br><small>${d}</small></button>`).join('')}<div class="ctl"><button id="mClose">Voltar</button></div>`);
- $('mClose').onclick=closeModal;$('md').querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{closeModal();modo=b.dataset.mo;setup('casual');toast('Modo '+M[modo][0]+': escolha o nível e toque em Jogar.')})};
+bt.onclick=()=>{modal(`<h2>Variantes</h2><button data-mo="trio" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border:1px solid #d9b36c"><b>2 contra 1</b> <small>(online, 3 jogadores)</small><br><small>Crie um lobby, convide 2 amigos: dois controlam as mesmas peças contra um.</small></button>${Object.entries(M).map(([k,[n,d]])=>`<button data-mo="${k}" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>${n}</b><br><small>${d}</small></button>`).join('')}<div class="ctl"><button id="mClose">Voltar</button></div>`);
+ $('mClose').onclick=closeModal;$('md').querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{closeModal();if(b.dataset.mo==='trio'){window.Trio?Trio.abrir():toast('Entre na sua conta para jogar online.');return}modo=b.dataset.mo;setup('casual');toast('Modo '+M[modo][0]+': escolha o nível e toque em Jogar.')})};
+window.abrirVariantes=bt.onclick;
 document.addEventListener('click',e=>{if(e.target.closest('#cOn,#cBots,#cFriend,#bBot,#bMenu,#side button'))modo=''},true);
 function nevoa(){const on=ativo()==='nevoa';document.body.classList.toggle('nevoa',on&&!over);
  const eu=vs?(vs.color==='w'?'b':'w'):S.turn;
