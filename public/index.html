@@ -1577,13 +1577,19 @@ summary=function(){ui()};})();
 /* ===== VARIANTES (contra o Stockfish; não mexem no Elo) ===== */
 (()=>{const M={colina:['Rei da Colina','Leve seu rei a uma das 4 casas do centro e vença na hora.'],xeques:['Três Xeques','Quem der o terceiro xeque vence.'],nevoa:['Névoa de Guerra','Você só vê as peças adversárias que as suas estão atacando.'],dama:['Caça à Dama','Capturar a dama adversária vence na hora.'],cacada:['Caçada','O primeiro a capturar 6 peças vence.'],sobreviva:['Sobrevivência','Chegue ao seu 30º lance sem levar mate e você vence.']};
 let modo='';
-const ativo=()=>vs&&vs.online?'':modo;
+const ativo=()=>modo;
 const bt=[...document.querySelectorAll('.card')].find(b=>b.textContent.includes('Variantes'));
 if(!bt)return;bt.disabled=false;bt.title='';bt.querySelector('.soon')?.remove();
 bt.onclick=()=>{modal(`<h2>Variantes</h2><button data-mo="trio" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border:1px solid #d9b36c"><b>2 contra 1</b> <small>(online, 3 jogadores)</small><br><small>Crie um lobby, convide 2 amigos: dois controlam as mesmas peças contra um.</small></button>${Object.entries(M).map(([k,[n,d]])=>`<button data-mo="${k}" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>${n}</b><br><small>${d}</small></button>`).join('')}<div class="ctl"><button id="mClose">Voltar</button></div>`);
- $('mClose').onclick=closeModal;$('md').querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{closeModal();if(b.dataset.mo==='trio'){window.Trio?Trio.abrir():toast('Entre na sua conta para jogar online.');return}modo=b.dataset.mo;setup('casual');toast('Modo '+M[modo][0]+': escolha o nível e toque em Jogar.')})};
+ $('mClose').onclick=closeModal;$('md').querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{closeModal();if(b.dataset.mo==='trio'){window.Trio?Trio.abrir():toast('Entre na sua conta para jogar online.');return}escolher(b.dataset.mo)})};
+function escolher(k){modal(`<h2>${M[k][0]}</h2><p>${M[k][1]}</p><button data-w="bot" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>Contra o Stockfish</b></button><button data-w="loc" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>Com um amigo no mesmo aparelho</b></button><button data-w="on" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border:1px solid #d9b36c"><b>Online com um amigo</b><br><small>Convite pelo botão Amigos, com códigos liberados para os dois.</small></button><div class="ctl"><button id="mClose">Voltar</button></div>`);
+ $('mClose').onclick=()=>bt.onclick();
+ $('md').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{closeModal();const w=b.dataset.w;
+  if(w==='on'){modo='';window.VPREF=k;if($('fBar').hidden)$('fBtn').click();toast('Escolha um amigo e toque em Convidar. '+M[k][0]+' já vem selecionada.');return}
+  modo=k;setup(w==='bot'?'casual':'friend');toast('Modo '+M[k][0]+': escolha o tempo e toque em Jogar.')})}
+window.setVar=k=>{modo=k||''};window.VM=M;
 window.abrirVariantes=bt.onclick;
-document.addEventListener('click',e=>{if(e.target.closest('#cOn,#cBots,#cFriend,#bBot,#bMenu,#side button'))modo=''},true);
+document.addEventListener('click',e=>{if(e.target.closest('#cOn,#cBots,#cFriend,#bBot,#bMenu,#side button')){modo='';window.VPREF=''}},true);
 function nevoa(){const on=ativo()==='nevoa';document.body.classList.toggle('nevoa',on&&!over);
  const eu=vs?(vs.color==='w'?'b':'w'):S.turn;
  els.forEach((el,q)=>el&&el.classList.toggle('oculta',on&&!over&&!rv&&!!S.b[q]&&colorOf(S.b[q])!==eu&&!attacked(S.b,q,eu)))}
@@ -1595,11 +1601,17 @@ const mvV=doMove;doMove=function(m){const quem=S.turn;mvV(m);const k=ativo();if(
  const rival=quem==='w'?'b':'w',doRival=S.b.filter(p=>p&&colorOf(p)===rival);
  if(k==='dama'&&!doRival.some(p=>p.toLowerCase()==='q'))return finish(`Dama capturada — ${nome} vencem`,'win',quem);
  if(k==='cacada'){const n=16-doRival.length;if(n>=6)return finish(`Sexta captura — ${nome} vencem`,'win',quem);if(last&&S.b[last.t])$('status').textContent+=` · Caçada: ${n} de 6 (${nome})`}
- if(k==='sobreviva'&&quem===(vs?(vs.color==='w'?'b':'w'):'w')){const n=hist.filter((x,i)=>i%2===(quem==='w'?0:1)).length;if(n>=30)return finish(`Você sobreviveu 30 lances — ${nome} vencem`,'win',quem);if(n%5===0)toast(`Sobrevivência: ${n} de 30 lances`)}
+ if(k==='sobreviva'&&quem===(vs?(vs.online?'b':vs.color==='w'?'b':'w'):'w')){const n=hist.filter((x,i)=>i%2===(quem==='w'?0:1)).length;if(n>=30)return finish(`Você sobreviveu 30 lances — ${nome} vencem`,'win',quem);if(n%5===0)toast(`Sobrevivência: ${n} de 30 lances`)}
  if(k==='xeques'){const n=hist.filter((x,i)=>i%2===(quem==='w'?0:1)&&/[+#]/.test(x)).length;
   if(n>=3)return finish(`Terceiro xeque — ${nome} vencem`,'win',quem);if(inCheck(S))toast(`${nome}: ${n} de 3 xeques`)}};
 const fim=finish;finish=function(...a){fim(...a);nevoa()};
-const rec=recordGame;recordGame=(...a)=>ativo()?undefined:rec(...a);})();
+const rec=recordGame;recordGame=(...a)=>ativo()?undefined:rec(...a);
+/* códigos (immortal/fantasma) nas variantes: se existe lance que vence na hora, a dica o mostra; senão vale o Stockfish */
+const ev0=evalPos;evalPos=async function(s,d){const k=ativo();if(k&&!over){const me=s.turn,riv=me==='w'?'b':'w',cap=16-s.b.filter(p=>p&&colorOf(p)===riv).length,
+  m=legal(s).find(x=>{const t=s.b[x.t];if(k==='colina')return s.b[x.f].toLowerCase()==='k'&&[27,28,35,36].includes(x.t);if(k==='dama')return t&&t.toLowerCase()==='q';
+   if(k==='cacada')return cap>=5&&(t||x.e);if(k==='xeques'){const n=hist.filter((h,i)=>i%2===(me==='w'?0:1)&&/[+#]/.test(h)).length;return n>=2&&inCheck(apply(s,x))}return false});
+  if(m)return{w:me==='w'?9990:-9990,best:uciOf(m)}}
+ return ev0(s,d)};})();
 </script>
 </body>
 </html>
