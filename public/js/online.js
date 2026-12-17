@@ -13,17 +13,6 @@ const css=document.createElement('style');css.textContent=`
 #chat{display:flex;gap:6px;flex-wrap:wrap;padding:8px}#chat[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.radar{animation:none}.card{transition:none}}`;
 document.head.append(css);
-/* UI de amigos criada logo no início: o botão não depende do resto do arquivo executar sem erro */
-const css2=document.createElement('style');css2.textContent=`
-#fBtn{position:fixed;right:16px;bottom:16px;z-index:40;border-radius:24px;padding:12px 20px;background:#d9b36c;color:#1d1b19;font-weight:800}
-#fBar{position:fixed;top:0;right:0;bottom:0;width:min(310px,100%);z-index:41;overflow:auto;padding:16px;background:var(--panel);border-left:1px solid #d9b36c55;box-shadow:-14px 0 34px #0008}#fBar[hidden],#inv[hidden]{display:none}
-.fr{display:flex;align-items:center;gap:8px;padding:10px;margin:6px 0;background:var(--panel2);border-radius:8px}.fr b{flex:1}.dot{width:9px;height:9px;border-radius:50%;background:#666}.dot.on{background:#81b64c;box-shadow:0 0 8px #81b64c}
-#inv{position:fixed;inset:0;z-index:45;overflow:auto;background:#000c;padding:16px}.iw{max-width:760px;margin:auto;padding:22px;border-radius:16px;border:1px solid #d9b36c;background:linear-gradient(160deg,#3c2f1c,var(--panel) 35%)}
-.vs{display:flex;justify-content:space-around;align-items:center;text-align:center;margin:12px 0}.vs b{display:block;font-size:20px}.vs em{font:800 34px var(--sans);color:#d9b36c}
-.og{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.og button{padding:12px;text-align:left;border:1px solid #ffffff22}.og button.on{border-color:#d9b36c;background:#d9b36c2b}.og small{display:block;color:var(--mut)}`;
-document.head.append(css2);
-document.body.insertAdjacentHTML('beforeend','<button id="fBtn">Amigos</button><aside id="fBar" hidden></aside><div id="inv" hidden></div>');
-document.getElementById('fBtn').onclick=()=>{try{if(window.__amigos)window.__amigos();else console.error('Amigos: online.js não terminou de iniciar')}catch(e){console.error(e)}};
 
 const TCS=[['60+0','1 min','Bullet'],['120+1','2 | 1','Bullet'],['180+2','3 | 2','Blitz'],['300+0','5 min','Blitz'],['600+0','10 min','Rápida'],['900+10','15 | 10','Rápida']];
 const MSG=['Boa sorte!','Bom lance!','Ops…','Bom jogo!','Obrigado!'];
@@ -31,10 +20,9 @@ let F,db,g=null,search=null,remote=false,flagAt=0;
 
 async function fire(){if(db)return true;
  const C=cl();if(!C||!C.user||!C.profile){showAccount();return false}
- if(C.db&&C.fs){F=C.fs;db=C.db;return true}
  // usa a mesma versão do SDK que o cloud.js já carregou
  const url=performance.getEntriesByType('resource').map(e=>e.name).find(n=>/gstatic\.com\/firebasejs\/.+\/firebase-app\.js/.test(n));
- if(!url){if(!fire.w){fire.w=1;toast('Não encontrei o Firebase carregado. Atualize o cloud.js.','err')}return false}
+ if(!url){toast('Não encontrei o Firebase carregado.','err');return false}
  const A=await import(url);F=await import(url.replace('firebase-app','firebase-firestore'));db=F.getFirestore(A.getApps()[0]);return true}
 const falha=(onde,e)=>{console.error(onde,e);toast(`Erro em ${onde}: ${e.code||e.message}`,'err')};
 const me=()=>cl().user.uid,ref=(c,id)=>F.doc(db,c,id);
@@ -128,40 +116,36 @@ function startMirror(){if(mirror||!wantMirror())return;const m=mirror={};
 addEventListener('hashchange',()=>{wantMirror()?startMirror():stopMirror()});startMirror();
 
 /* amigos e convites */
-let friends=[],seen={},started=false,waiting=null,socialUid=null,unsubs=[],beatT=null,curInv=null;
-const chave=(a,b)=>a<b?a+'_'+b:b+'_'+a,other=f=>f.users.find(u=>u!==socialUid);
-function teardown(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];clearInterval(beatT);started=false;socialUid=null;friends=[];seen={};curInv=null;
- const b=$('fBar');if(b)b.hidden=true;const t=$('fBtn');if(t)t.textContent='Amigos'}
-async function social(){const C=cl(),uid=C&&C.user&&C.profile?C.user.uid:null;
- if(started&&socialUid!==uid)teardown(); // logout ou troca de conta: solta os listeners da conta antiga
- if(started||!uid)return;started=true;if(!await fire()){started=false;return}
- socialUid=uid;const err=n=>e=>falha(n,e);
- const beat=()=>{if(!cl()||!cl().user||cl().user.uid!==socialUid)return;F.setDoc(ref('presence',socialUid),{at:F.serverTimestamp()}).catch(()=>{})};
- beat();beatT=setInterval(()=>{beat();draw()},30000);
- unsubs.push(F.onSnapshot(F.query(F.collection(db,'friendships'),F.where('users','array-contains',socialUid)),s=>{friends=s.docs.map(d=>({id:d.id,...d.data()}));draw()},err('amigos')));
- unsubs.push(F.onSnapshot(F.query(F.collection(db,'invites'),F.where('to','==',socialUid)),s=>{
-  s.docs.forEach(d=>{const x=d.data();if(x.status==='pending'&&!seen[d.id]&&x.at&&Date.now()-x.at.toMillis()<120000){seen[d.id]=1;incoming(d.id,x)}});
-  // quem convidou cancelou/expirou enquanto o aviso estava aberto
-  if(curInv&&!s.docs.some(d=>d.id===curInv&&d.data().status==='pending')){curInv=null;closeModal();toast('O convite foi cancelado.')}},err('convites')))}
-setInterval(social,1500);if(cl()&&cl().onChange)cl().onChange(()=>social());
-async function draw(){const bar=$('fBar'),btn=$('fBtn');if(!bar||!socialUid)return;
- const pend_=friends.filter(f=>f.status==='pending'&&f.from!==socialUid).length;btn.textContent=pend_?`Amigos (${pend_} pedido)`:'Amigos';if(bar.hidden)return;
- const on={};await Promise.all(friends.map(async f=>{const d=await F.getDoc(ref('presence',other(f))).catch(()=>null);on[f.id]=!!(d&&d.data()&&d.data().at&&Date.now()-d.data().at.toMillis()<70000)}));
- if(bar.hidden)return;const typed=$('fName')?$('fName').value:'',focus=document.activeElement&&document.activeElement.id==='fName';
- bar.innerHTML=`<h2>Amigos</h2><div class="fr"><input id="fName" placeholder="Nome do jogador" maxlength="20" style="flex:1;min-width:0"><button class="pri" id="fAdd">Adicionar</button></div>${friends.map(f=>{const n=esc((f.names&&f.names[other(f)])||'Jogador'),x=`<button data-x="${f.id}" aria-label="Remover">✕</button>`;return`<div class="fr"><span class="dot ${on[f.id]?'on':''}"></span><b>${n}</b>${f.status==='ok'?`<button class="pri" data-i="${f.id}">Convidar</button>`:f.from===socialUid?'<small>enviado</small>':`<button class="pri" data-a="${f.id}">Aceitar</button>`}${x}</div>`}).join('')||'<p>Adicione um amigo pelo nome de jogador dele.</p>'}<button id="fClose">Fechar</button>`;
- $('fName').value=typed;if(focus)$('fName').focus();$('fAdd').onclick=add;$('fName').onkeydown=e=>{if(e.key==='Enter')add()};$('fClose').onclick=()=>bar.hidden=true;
- bar.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>F.updateDoc(ref('friendships',b.dataset.a),{status:'ok'}).catch(e=>falha('aceitar amizade',e)));
- bar.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>F.deleteDoc(ref('friendships',b.dataset.x)).catch(e=>falha('remover amizade',e)));
- bar.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const f=friends.find(f=>f.id===b.dataset.i);if(f)invite(f)})}
-async function add(){const name=$('fName').value.trim();if(!name)return toast('Digite o nome do jogador.','err');
- let u,real=name;
- try{const d=await F.getDoc(ref('usernames',name.toLowerCase()));if(!d.exists())return toast('Jogador não encontrado.','err');u=d.data().uid;
-  try{const p=await F.getDoc(ref('users',u));if(p.exists()&&p.data().username)real=p.data().username}catch(e){} // grafia oficial do nome
- }catch(e){return falha('busca de jogador',e)}
- if(u===me())return toast('Esse é o seu próprio nome.','err');
- if(friends.some(f=>other(f)===u))return toast('Esse jogador já está na lista (ou já pediu a sua amizade: aceite na lista).');
- try{await F.setDoc(ref('friendships',chave(me(),u)),{users:[me(),u],names:{[me()]:cl().profile.username,[u]:real},from:me(),status:'pending'});$('fName').value='';toast('Pedido enviado.')}catch(e){falha('pedido de amizade',e)}}
-window.__amigos=async()=>{if(!await fire())return;await social();const bar=$('fBar');bar.hidden=!bar.hidden;draw()};
+const css2=document.createElement('style');css2.textContent=`
+#fBtn{position:fixed;right:16px;bottom:16px;z-index:40;border-radius:24px;padding:12px 20px;background:#d9b36c;color:#1d1b19;font-weight:800}
+#fBar{position:fixed;top:0;right:0;bottom:0;width:min(310px,100%);z-index:41;overflow:auto;padding:16px;background:var(--panel);border-left:1px solid #d9b36c55;box-shadow:-14px 0 34px #0008}#fBar[hidden],#inv[hidden]{display:none}
+.fr{display:flex;align-items:center;gap:8px;padding:10px;margin:6px 0;background:var(--panel2);border-radius:8px}.fr b{flex:1}.fdot{width:9px;height:9px;border-radius:50%;background:#666}.fdot.on{background:#81b64c;box-shadow:0 0 8px #81b64c}
+#inv{position:fixed;inset:0;z-index:45;overflow:auto;background:#000c;padding:16px}.iw{max-width:760px;margin:auto;padding:22px;border-radius:16px;border:1px solid #d9b36c;background:linear-gradient(160deg,#3c2f1c,var(--panel) 35%)}
+.vs{display:flex;justify-content:space-around;align-items:center;text-align:center;margin:12px 0}.vs b{display:block;font-size:20px}.vs em{font:800 34px var(--sans);color:#d9b36c}
+.og{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.og button{padding:12px;text-align:left;border:1px solid #ffffff22}.og button.on{border-color:#d9b36c;background:#d9b36c2b}.og small{display:block;color:var(--mut)}`;
+document.head.append(css2);
+document.body.insertAdjacentHTML('beforeend','<button id="fBtn">Amigos</button><aside id="fBar" hidden></aside><div id="inv" hidden></div>');
+let friends=[],seen={},started=false,waiting=null;
+const chave=(a,b)=>a<b?a+'_'+b:b+'_'+a,other=f=>f.users.find(u=>u!==me());
+async function social(){if(started||!cl()||!cl().user||!cl().profile)return;started=true;if(!await fire()){started=false;return}
+ const beat=()=>F.setDoc(ref('presence',me()),{at:F.serverTimestamp()}).catch(()=>{});beat();setInterval(()=>{beat();draw()},30000);
+ const err=n=>e=>falha(n,e);
+ F.onSnapshot(F.query(F.collection(db,'friendships'),F.where('users','array-contains',me())),s=>{friends=s.docs.map(d=>({id:d.id,...d.data()}));draw()},err('amigos'));
+ F.onSnapshot(F.query(F.collection(db,'invites'),F.where('to','==',me())),s=>s.docs.forEach(d=>{const x=d.data();if(x.status==='pending'&&!seen[d.id]&&x.at&&Date.now()-x.at.toMillis()<120000){seen[d.id]=1;incoming(d.id,x)}}),err('convites'))}
+setInterval(social,1500);
+async function draw(){const bar=$('fBar'),pend_=friends.filter(f=>f.status==='pending'&&f.from!==me()).length;$('fBtn').textContent=pend_?`Amigos (${pend_} pedido)`:'Amigos';if(bar.hidden)return;
+ const on={};await Promise.all(friends.map(async f=>{const d=await F.getDoc(ref('presence',other(f))).catch(()=>null);on[f.id]=d&&d.data()&&d.data().at&&Date.now()-d.data().at.toMillis()<70000}));
+ const typed=$('fName')?$('fName').value:'';
+ bar.innerHTML=`<h2>Amigos</h2><div class="fr"><input id="fName" placeholder="Nome do jogador" maxlength="20" style="flex:1;min-width:0"><button class="pri" id="fAdd">Adicionar</button></div>${friends.map(f=>{const n=esc(f.names[other(f)]),x=`<button data-x="${f.id}" aria-label="Remover">✕</button>`;return`<div class="fr"><span class="fdot ${on[f.id]?'on':''}"></span><b>${n}</b>${f.status==='ok'?`<button class="pri" data-i="${f.id}">Convidar</button>`:f.from===me()?'<small>enviado</small>':`<button class="pri" data-a="${f.id}">Aceitar</button>`}${x}</div>`}).join('')||'<p>Adicione um amigo pelo nome de jogador dele.</p>'}<button id="fClose">Fechar</button>`;
+ $('fName').value=typed;$('fAdd').onclick=add;$('fClose').onclick=()=>bar.hidden=true;
+ bar.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>F.updateDoc(ref('friendships',b.dataset.a),{status:'ok'}));
+ bar.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>F.deleteDoc(ref('friendships',b.dataset.x)));
+ bar.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>invite(friends.find(f=>f.id===b.dataset.i)))}
+async function add(){const name=$('fName').value.trim(),d=name&&await F.getDoc(ref('usernames',name.toLowerCase()));
+ if(!d||!d.exists())return toast('Jogador não encontrado.','err');const u=d.data().uid;if(u===me())return toast('Esse é o seu próprio nome.','err');
+ if(friends.some(f=>other(f)===u))return toast('Esse jogador já está na lista.');
+ await F.setDoc(ref('friendships',chave(me(),u)),{users:[me(),u],names:{[me()]:cl().profile.username,[u]:name},from:me(),status:'pending'}).then(()=>{$('fName').value='';toast('Pedido enviado.')},e=>falha('pedido de amizade',e))}
+$('fBtn').onclick=async()=>{if(!await fire())return;await social();$('fBar').hidden=!$('fBar').hidden;draw()};
 const COR={w:'Brancas',b:'Pretas',r:'Sorteio'};
 function invite(f){if(live())return toast('Termine a partida atual primeiro.');
  const u=other(f),sel={assist:'0',tc:'300+0',color:'r'},box=$('inv');
@@ -172,35 +156,83 @@ function invite(f){if(live())return toast('Termine a partida atual primeiro.');
  <p id="sum"></p><div class="ctl"><button class="pri" id="iGo">Enviar convite</button><button id="iNo">Cancelar</button></div></div>`;
  box.hidden=false;const sum=()=>$('sum').textContent=`Resumo: ${['partida justa','treino','códigos liberados para os dois'][sel.assist]}, ${TCS.find(t=>t[0]===sel.tc)[1]}, suas peças: ${COR[sel.color]}. Não altera o Elo.`;sum();
  box.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{sel[b.dataset.k]=b.dataset.v;box.querySelectorAll(`[data-k="${b.dataset.k}"]`).forEach(x=>x.classList.toggle('on',x===b));sum()});
- let id=null,un=null,sent=false;const close=()=>{box.hidden=true;un&&un();clearTimeout(waiting)};
- $('iNo').onclick=()=>{if(id&&sent)F.updateDoc(ref('invites',id),{status:'cancelled'}).catch(()=>{});close()};
- $('iGo').onclick=async()=>{const go=$('iGo');go.disabled=true;
-  // pré-checagem: as regras só aceitam o convite se friendships/<idA_idB> existir com status 'ok' e os dois uids em users
-  const fid=chave(me(),u);
-  try{const fs=await F.getDoc(ref('friendships',fid));
-   if(!fs.exists()){go.disabled=false;return toast(f.id!==fid?'Esta amizade foi criada com um ID antigo. Remova o amigo (✕) e adicione de novo.':'Amizade não encontrada. Atualize a lista.','err')}
-   const d=fs.data();
-   if(d.status!=='ok'||!Array.isArray(d.users)||d.users.length!==2||!d.users.includes(me())||!d.users.includes(u)){go.disabled=false;return toast('A amizade ainda não foi aceita ou está inconsistente. Remova e adicione de novo.','err')}
-  }catch(e){go.disabled=false;return falha('verificação da amizade',e)}
-  const r=F.doc(F.collection(db,'invites')),elo=eloOf(sel.tc);
-  const convite={from:me(),to:u,fromName:cl().profile.username,fromElo:Number.isFinite(elo)?elo:1500,tc:sel.tc,color:sel.color,
-   assist:sel.assist==='2'?'codigos':sel.assist==='1',status:'pending',match:'',at:F.serverTimestamp()};
-  try{await F.setDoc(r,convite)}catch(e){console.error('convite',e,convite);close();
-   return toast(e.code==='permission-denied'?'O servidor recusou o convite (permission-denied). Republique o firestore.rules do projeto.':`Não foi possível convidar (${e.code||e.message}).`,'err')}
-  id=r.id;sent=true;$('sum').textContent='Convite enviado. Aguardando a resposta…';
-  un=F.onSnapshot(r,d=>{const x=d.data();if(!x)return;
-   if(x.status==='accepted'){close();$('fBar').hidden=true;leave();join(x.match)}
-   else if(x.status==='declined'){close();toast('Convite recusado.')}},e=>console.warn('convite',e));
-  waiting=setTimeout(()=>{$('iNo').onclick();toast('O convite expirou.')},120000)}}
+ let id=null,un=null;const close=()=>{box.hidden=true;un&&un();clearTimeout(waiting)};
+ $('iNo').onclick=()=>{if(id)F.updateDoc(ref('invites',id),{status:'cancelled'}).catch(()=>{});close()};
+ $('iGo').onclick=async()=>{$('iGo').disabled=true;const r=F.doc(F.collection(db,'invites'));id=r.id;
+ const convite = {
+  from: me(),
+  to: u,
+  fromName: cl().profile.username,
+  fromElo: eloOf(sel.tc),
+  tc: sel.tc,
+  color: sel.color,
+  assist: sel.assist === '2'
+    ? 'codigos'
+    : sel.assist === '1',
+  status: 'pending',
+  match: '',
+  at: F.serverTimestamp()
+};
 
-function incoming(id,x){const r=ref('invites',id),mine=x.color==='r'?'sorteadas':COR[x.color==='w'?'b':'w'];curInv=id;
+console.log('CHECK CONVITE COMPLETO', {
+  ...convite,
+  friendshipId: f.id,
+  expectedId: chave(me(), u),
+  friendshipUsers: f.users,
+  friendshipStatus: f.status,
+  checks: {
+    fromNameString: typeof convite.fromName === 'string',
+    tcString: typeof convite.tc === 'string',
+    colorValid: ['r', 'w', 'b'].includes(convite.color),
+    assistValid: [false, true, 'codigos'].includes(convite.assist),
+    friendshipIdMatches: f.id === chave(me(), u)
+  }
+});
+
+
+try {
+  await F.setDoc(r, convite);
+} catch (e) {
+  console.error('convite', e);
+  close();
+  return toast(
+    `Não foi possível convidar (${e.code || e.message}).`,
+    'err'
+  );
+}
+
+$('sum').textContent = 'Convite enviado. Aguardando a resposta…';
+
+un = F.onSnapshot(r, d => {
+  const x = d.data();
+
+  if (x.status === 'accepted') {
+    close();
+    $('fBar').hidden = true;
+    leave();
+    join(x.match);
+  } else if (x.status === 'declined') {
+    close();
+    toast('Convite recusado.');
+  }
+});
+
+
+waiting = setTimeout(() => {
+  $('iNo').onclick();
+  toast('O convite expirou.');
+}, 120000);
+};
+}
+
+function incoming(id,x){const r=ref('invites',id),mine=x.color==='r'?'sorteadas':COR[x.color==='w'?'b':'w'];
  modal(`<h2>${esc(x.fromName)} desafiou você</h2><p>${x.assist==='codigos'?'<b>Códigos liberados:</b> os dois podem usar immortal (seta) e fantasma (lance no celular, sem o outro ver).':x.assist?'Treino: os dois podem pedir dica.':'Partida justa, sem dicas.'}</p><p>Tempo: ${TCS.find(t=>t[0]===x.tc)?.[1]||esc(x.tc)}. Suas peças: ${mine}.</p><div class="ctl"><button class="pri" id="yes">Aceitar</button><button id="no">Recusar</button></div>`);
- $('no').onclick=()=>{curInv=null;closeModal();F.updateDoc(r,{status:'declined'}).catch(()=>{})};
- $('yes').onclick=async()=>{if(live())return toast('Termine a partida atual primeiro.');curInv=null;closeModal();leave();stop();
+ $('no').onclick=()=>{closeModal();F.updateDoc(r,{status:'declined'}).catch(()=>{})};
+ $('yes').onclick=async()=>{if(live())return toast('Termine a partida atual primeiro.');closeModal();leave();stop();
   const L=F.doc(F.collection(db,'live')),a={uid:x.from,name:x.fromName,elo:x.fromElo},b={uid:me(),name:cl().profile.username,elo:eloOf(x.tc)},c=x.color==='r'?(Math.random()<.5?'w':'b'):x.color,[w,k]=c==='w'?[a,b]:[b,a],ms=+x.tc.split('+')[0]*1000;
   const B=F.writeBatch(db);B.set(L,{players:[w.uid,k.uid],w,b:k,tc:x.tc,moves:[],clk:{w:ms,b:ms},status:'playing',winner:'',reason:'',draw:'',chat:{by:'',i:0,n:0},lastAt:F.serverTimestamp(),assist:x.assist,invite:id});
   B.update(r,{status:'accepted',match:L.id});
-  try{await B.commit();join(L.id)}catch(e){console.error('aceitar convite',e);toast(e.code==='permission-denied'?'O convite não está mais disponível.':`Erro ao aceitar (${e.code||e.message}).`,'err')}}}
+  try{await B.commit();join(L.id)}catch(e){toast('O convite não está mais disponível.','err')}}}
 async function treino(oculto,manual){if(S.turn!==g.color){if(manual)toast('Peça a dica na sua vez.');return}const s=S,r=await evalPos(s,12).catch(()=>null);if(!r||S!==s||!live())return;if(oculto){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}
 
 /* layout para celular */
@@ -228,8 +260,8 @@ const OP=[['Ruy López','1.e4 e5 2.Cf3 Cc6 3.Bb5','Pressiona o cavalo que defend
  ['Gambito da Dama','1.d4 d5 2.c4','Oferece o peão de c4 para dominar o centro.','rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR'],
  ['Italiana','1.e4 e5 2.Cf3 Cc6 3.Bc4','Desenvolvimento rápido mirando a casa f7.','r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R']];
 let oi=new Date().getDate()%OP.length;
-try{$('menu').querySelector('.cards').insertAdjacentHTML('afterend','<div class="ox" id="ox"></div><div class="ox"><h3>Três princípios de abertura</h3><p>Ocupe o centro com peões.</p><p>Desenvolva cavalos e bispos antes da dama.</p><p>Faça o roque cedo para proteger o rei.</p></div>');
+$('menu').querySelector('.cards').insertAdjacentHTML('afterend','<div class="ox" id="ox"></div><div class="ox"><h3>Três princípios de abertura</h3><p>Ocupe o centro com peões.</p><p>Desenvolva cavalos e bispos antes da dama.</p><p>Faça o roque cedo para proteger o rei.</p></div>');
 function opening(){const[n,san,why,fen]=OP[oi],c=[];for(const ch of fen.replace(/\//g,''))if(+ch)for(let i=0;i<+ch;i++)c.push('');else c.push(G[ch]);
  $('ox').innerHTML=`<h3>${n}</h3><div class="mini">${c.map((p,i)=>`<i class="${((i>>3)+i)%2?'d':''}">${p}</i>`).join('')}</div><p><b>${san}</b></p><p>${why}</p><button id="oN">Próxima abertura</button>`;$('oN').onclick=()=>{oi=(oi+1)%OP.length;opening()}}
-opening()}catch(e){console.warn('Detalhes do menu:',e)}
+opening();
 })();
