@@ -930,10 +930,13 @@ async function hint(auto){if(!vs||over||rv||S.turn===vs.color){if(!auto)toast('A
 $('bHint').onclick=()=>hint();
 $('code').onchange=()=>{if(cheat()&&vs){toast(vs.online?'Online, os códigos só valem no modo Códigos liberados.':'Modo dev ativo: o Elo ganho nesta partida é 35% menor.');hint(true)}else if($('code').value)toast('Código inválido ou partida sem Stockfish.','err')};
 const mv0=doMove;doMove=function(m){drawArrow(null);mv0(m);if(!replay&&cheat())hint(true)};
-const co0=renderCo;renderCo=function(){co0();if(!hist.length){help=false;dev=false;drawArrow(null);setTimeout(()=>{if(cheat())hint(true);soprar()},300)}};
+const co0=renderCo;renderCo=function(){co0();if(!hist.length){help=false;dev=false;drawArrow(null);limpar();setTimeout(()=>{if(cheat())hint(true);soprar()},300)}};
 /* ===== CÓDIGOS SECRETOS (só contra o Stockfish): o lance não aparece na tela =====
    sussurro = fala o lance (computador ou celular, de preferência com fone)
    pulso    = vibra o lance (celular Android)
+   aba      = mostra o lance no título da aba do navegador (computador)
+   console  = mostra o lance no console, F12 (computador)
+   janela   = mostra o lance numa janelinha separada (computador)
    Repetir: tecla R ou toque na linha de status. Desligar: digite off. */
 let secreto='',ultimo=null,pedido=0;
 const penal=f=>{dev=dev?Math.min(dev,f):f};
@@ -944,8 +947,15 @@ function falar(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();con
    Ordem: coluna e linha de saída, pausa maior, coluna e linha de chegada. */
 function vibrar(u){const n=['abcdefgh'.indexOf(u[0])+1,+u[1],'abcdefgh'.indexOf(u[2])+1,+u[3]],p=[];
  n.forEach((q,i)=>{for(let k=0;k<q;k++)p.push(120,k<q-1?160:i===1?1600:800)});p.pop();navigator.vibrate&&navigator.vibrate(p)}
+const titulo0=document.title;let jan=null;
+const escrever=t=>{if(jan&&!jan.closed)jan.document.body.textContent=t};
+function limpar(){document.title=titulo0;escrever('Aguardando…')}
+function fechar(){limpar();jan&&!jan.closed&&jan.close();jan=null}
 function entregar(){if(!ultimo||!secreto||!minhaVez()||ultimo.s!==S)return;const u=ultimo.u;
  if(secreto==='pulso')return vibrar(u);
+ if(secreto==='aba'||secreto==='console'||secreto==='janela'){
+  const peca=PECA[(S.b[8*(8-u[1])+'abcdefgh'.indexOf(u[0])]||'p').toLowerCase()],txt=`${peca} ${u.slice(0,2)} → ${u.slice(2,4)}${u[4]?' ='+PECA[u[4]]:''}`;
+  if(secreto==='aba')document.title=txt;else if(secreto==='console')console.log(txt);else escrever(txt);return}
  const de=8*(8-u[1])+'abcdefgh'.indexOf(u[0]),t=(S.b[de]||'p').toLowerCase(),casa=q=>q[0].toUpperCase()+' '+q[1];
  if(t==='k'&&Math.abs('abcdefgh'.indexOf(u[0])-'abcdefgh'.indexOf(u[2]))===2)return falar(u[2]==='g'?'Roque pequeno':'Roque grande');
  falar(`${PECA[t]}, de ${casa(u.slice(0,2))}, para ${casa(u.slice(2,4))}${u[4]?', promova a '+PECA[u[4]]:''}`)}
@@ -953,15 +963,18 @@ async function soprar(){if(!secreto||!minhaVez())return;const s=S,n=++pedido;hel
  try{const r=await evalPos(s,14);if(r&&r.best&&S===s&&n===pedido){ultimo={s,u:r.best};entregar()}}catch(e){toast(ENG_ERR,'err')}}
 const troca0=$('code').onchange;
 $('code').onchange=()=>{const c=$('code').value.trim().toLowerCase();
- if(c==='off'){secreto='';$('code').value='';window.speechSynthesis&&speechSynthesis.cancel();navigator.vibrate&&navigator.vibrate(0);return}
- if(c!=='sussurro'&&c!=='pulso'){secreto='';return troca0()}
+ if(c==='off'){secreto='';fechar();$('code').value='';window.speechSynthesis&&speechSynthesis.cancel();navigator.vibrate&&navigator.vibrate(0);return}
+ if(!['sussurro','pulso','aba','console','janela'].includes(c)){secreto='';fechar();return troca0()}
  $('code').value='';$('code').blur();
  if(!vs||vs.online){toast('Código válido só contra o Stockfish.','err');return}
  if(c==='pulso'&&!navigator.vibrate){toast('Este aparelho não permite vibração. Use o outro código.','err');return}
- secreto=c;
- if(c==='sussurro')falar('Ativado');else navigator.vibrate(400);
+ fechar();secreto=c;
+ if(c==='janela'){jan=window.open('','lance','width=280,height=120');
+  if(!jan){secreto='';toast('Permita pop-ups para este site e digite o código de novo.','err');return}
+  jan.document.title='Notas';jan.document.body.style.cssText='font:20px sans-serif;background:#111;color:#ddd;text-align:center;padding-top:30px';escrever('Aguardando…')}
+ if(c==='sussurro')falar('Ativado');else if(c==='pulso')navigator.vibrate(400);
  setTimeout(soprar,1300)};
-const mvS=doMove;doMove=function(m){pedido++;window.speechSynthesis&&speechSynthesis.cancel();navigator.vibrate&&navigator.vibrate(0);mvS(m);if(!replay)soprar()};
+const mvS=doMove;doMove=function(m){pedido++;limpar();window.speechSynthesis&&speechSynthesis.cancel();navigator.vibrate&&navigator.vibrate(0);mvS(m);if(!replay)soprar()};
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey&&!/INPUT|TEXTAREA/.test(e.target.tagName))entregar()});
 $('status').addEventListener('click',entregar);
 </script>
