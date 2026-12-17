@@ -182,12 +182,40 @@ console.log('CHECK CONVITE COMPLETO', {
   }
 });
 
+
 try {
   await F.setDoc(r, convite);
-  try{await F.setDoc(r,{from:me(),to:u,fromName:cl().profile.username,fromElo:eloOf(sel.tc),tc:sel.tc,color:sel.color,assist:sel.assist==='2'?'codigos':sel.assist==='1',status:'pending',match:'',at:F.serverTimestamp()})}catch(e){console.error('convite',e);close();return toast(`Não foi possível convidar (${e.code||e.message}).`,'err')}
-  $('sum').textContent='Convite enviado. Aguardando a resposta…';
-  un=F.onSnapshot(r,d=>{const x=d.data();if(x.status==='accepted'){close();$('fBar').hidden=true;leave();join(x.match)}else if(x.status==='declined'){close();toast('Convite recusado.')}});
-  waiting=setTimeout(()=>{$('iNo').onclick();toast('O convite expirou.')},120000)}}
+} catch (e) {
+  console.error('convite', e);
+  close();
+  return toast(
+    `Não foi possível convidar (${e.code || e.message}).`,
+    'err'
+  );
+}
+
+$('sum').textContent = 'Convite enviado. Aguardando a resposta…';
+
+un = F.onSnapshot(r, d => {
+  const x = d.data();
+
+  if (x.status === 'accepted') {
+    close();
+    $('fBar').hidden = true;
+    leave();
+    join(x.match);
+  } else if (x.status === 'declined') {
+    close();
+    toast('Convite recusado.');
+  }
+});
+
+waiting = setTimeout(() => {
+  $('iNo').onclick();
+  toast('O convite expirou.');
+}, 120000);
+}
+
 function incoming(id,x){const r=ref('invites',id),mine=x.color==='r'?'sorteadas':COR[x.color==='w'?'b':'w'];
  modal(`<h2>${esc(x.fromName)} desafiou você</h2><p>${x.assist==='codigos'?'<b>Códigos liberados:</b> os dois podem usar immortal (seta) e fantasma (lance no celular, sem o outro ver).':x.assist?'Treino: os dois podem pedir dica.':'Partida justa, sem dicas.'}</p><p>Tempo: ${TCS.find(t=>t[0]===x.tc)?.[1]||esc(x.tc)}. Suas peças: ${mine}.</p><div class="ctl"><button class="pri" id="yes">Aceitar</button><button id="no">Recusar</button></div>`);
  $('no').onclick=()=>{closeModal();F.updateDoc(r,{status:'declined'}).catch(()=>{})};
