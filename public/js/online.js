@@ -24,6 +24,7 @@ async function fire(){if(db)return true;
  const url=performance.getEntriesByType('resource').map(e=>e.name).find(n=>/gstatic\.com\/firebasejs\/.+\/firebase-app\.js/.test(n));
  if(!url){toast('Não encontrei o Firebase carregado.','err');return false}
  const A=await import(url);F=await import(url.replace('firebase-app','firebase-firestore'));db=F.getFirestore(A.getApps()[0]);return true}
+const falha=(onde,e)=>{console.error(onde,e);toast(`Erro em ${onde}: ${e.code||e.message}`,'err')};
 const me=()=>cl().user.uid,ref=(c,id)=>F.doc(db,c,id);
 const key_=()=>'pc.on'+(cl()&&cl().user?cl().user.uid:'');
 const record=()=>{try{return JSON.parse(localStorage.getItem(key_()))||[]}catch(e){return[]}};
@@ -31,7 +32,7 @@ const eloOf=tc=>{const[a,b]=tc.split('+');return Math.round(rating(load(),catOf(
 
 async function lobby(){if(g&&!over){pg.hidden=true;return}if(!await fire())return;
  const h=record(),n=r=>h.filter(x=>x.r===r).length;
- let q_=[];try{q_=(await F.getDocs(F.collection(db,'queue'))).docs.map(d=>d.data()).filter(fresh)}catch(e){toast('Publique as novas regras do Firestore.','err')}
+ let q_=[];try{q_=(await F.getDocs(F.collection(db,'queue'))).docs.map(d=>d.data()).filter(fresh)}catch(e){falha('fila',e)}
  page(`<div class="bx hero"><div><h1>Arena online</h1><p>${esc(cl().profile.username)}, escolha o ritmo e enfrente uma pessoa de verdade.</p></div><div class="nums"><span><b>${n('V')}</b>vitórias</span><span><b>${n('E')}</b>empates</span><span><b>${n('D')}</b>derrotas</span></div></div>
  <div class="bx"><h3>Ritmo</h3><div class="tcs">${TCS.map(([v,l,c])=>`<button data-q="${v}"><b>${l}</b>${c}, Elo ${eloOf(v)}<br><small>${q_.filter(x=>x.tc===v&&!x.match).length} na fila</small></button>`).join('')}</div></div>
  <div class="bx"><h3>Como funciona o pareamento</h3><p>Você entra na fila do ritmo escolhido. Primeiro procuramos alguém a até 100 pontos do seu Elo, e a faixa aumenta 50 pontos a cada 2 segundos. As cores são sorteadas. Partidas online são casuais e não alteram o Elo.</p></div>
@@ -101,7 +102,7 @@ $('cOn').onclick=lobby;addEventListener('pagehide',stop);
 const NOME={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
 window.ghostSend=async u=>{if(!u||!vs||(vs.online&&g?.assist!=='codigos')||!await fire())return;
  const de=8*(8-u[1])+'abcdefgh'.indexOf(u[0]),peca=NOME[(S.b[de]||'p').toLowerCase()];
- F.setDoc(F.doc(db,'users',me(),'assist','move'),{texto:`${u.slice(0,2)} → ${u.slice(2,4)}`,peca:peca+(u[4]?`, promova a ${NOME[u[4]]}`:''),at:F.serverTimestamp()}).catch(()=>toast('Publique as novas regras do Firestore.','err'))};
+ F.setDoc(F.doc(db,'users',me(),'assist','move'),{texto:`${u.slice(0,2)} → ${u.slice(2,4)}`,peca:peca+(u[4]?`, promova a ${NOME[u[4]]}`:''),at:F.serverTimestamp()}).catch(e=>falha('lance no celular',e))};
 /* no celular: abra o site com #espelho no fim do endereço, na mesma conta */
 if(location.hash==='#espelho'){const wait=setInterval(async()=>{if(!cl()||!cl().user||!cl().profile)return;clearInterval(wait);if(!await fire())return;
  const v=document.createElement('div');v.style.cssText='position:fixed;inset:0;z-index:999;background:#000;color:#d9b36c;display:grid;place-content:center;text-align:center;font:600 20px var(--sans)';v.textContent='Aguardando o lance…';document.body.append(v);
@@ -121,9 +122,9 @@ let friends=[],seen={},started=false,waiting=null;
 const chave=(a,b)=>a<b?a+'_'+b:b+'_'+a,other=f=>f.users.find(u=>u!==me());
 async function social(){if(started||!cl()||!cl().user||!cl().profile)return;started=true;if(!await fire()){started=false;return}
  const beat=()=>F.setDoc(ref('presence',me()),{at:F.serverTimestamp()}).catch(()=>{});beat();setInterval(()=>{beat();draw()},30000);
- const err=()=>toast('Publique as novas regras do Firestore.','err');
- F.onSnapshot(F.query(F.collection(db,'friendships'),F.where('users','array-contains',me())),s=>{friends=s.docs.map(d=>({id:d.id,...d.data()}));draw()},err);
- F.onSnapshot(F.query(F.collection(db,'invites'),F.where('to','==',me())),s=>s.docs.forEach(d=>{const x=d.data();if(x.status==='pending'&&!seen[d.id]&&x.at&&Date.now()-x.at.toMillis()<120000){seen[d.id]=1;incoming(d.id,x)}}),err)}
+ const err=n=>e=>falha(n,e);
+ F.onSnapshot(F.query(F.collection(db,'friendships'),F.where('users','array-contains',me())),s=>{friends=s.docs.map(d=>({id:d.id,...d.data()}));draw()},err('amigos'));
+ F.onSnapshot(F.query(F.collection(db,'invites'),F.where('to','==',me())),s=>s.docs.forEach(d=>{const x=d.data();if(x.status==='pending'&&!seen[d.id]&&x.at&&Date.now()-x.at.toMillis()<120000){seen[d.id]=1;incoming(d.id,x)}}),err('convites'))}
 setInterval(social,1500);
 async function draw(){const bar=$('fBar'),pend_=friends.filter(f=>f.status==='pending'&&f.from!==me()).length;$('fBtn').textContent=pend_?`Amigos (${pend_} pedido)`:'Amigos';if(bar.hidden)return;
  const on={};await Promise.all(friends.map(async f=>{const d=await F.getDoc(ref('presence',other(f))).catch(()=>null);on[f.id]=d&&d.data()&&d.data().at&&Date.now()-d.data().at.toMillis()<70000}));
@@ -136,7 +137,7 @@ async function draw(){const bar=$('fBar'),pend_=friends.filter(f=>f.status==='pe
 async function add(){const name=$('fName').value.trim(),d=name&&await F.getDoc(ref('usernames',name.toLowerCase()));
  if(!d||!d.exists())return toast('Jogador não encontrado.','err');const u=d.data().uid;if(u===me())return toast('Esse é o seu próprio nome.','err');
  if(friends.some(f=>other(f)===u))return toast('Esse jogador já está na lista.');
- await F.setDoc(ref('friendships',chave(me(),u)),{users:[me(),u],names:{[me()]:cl().profile.username,[u]:name},from:me(),status:'pending'}).then(()=>{$('fName').value='';toast('Pedido enviado.')},()=>toast('Não foi possível enviar o pedido.','err'))}
+ await F.setDoc(ref('friendships',chave(me(),u)),{users:[me(),u],names:{[me()]:cl().profile.username,[u]:name},from:me(),status:'pending'}).then(()=>{$('fName').value='';toast('Pedido enviado.')},e=>falha('pedido de amizade',e))}
 $('fBtn').onclick=async()=>{if(!await fire())return;await social();$('fBar').hidden=!$('fBar').hidden;draw()};
 const COR={w:'Brancas',b:'Pretas',r:'Sorteio'};
 function invite(f){if(live())return toast('Termine a partida atual primeiro.');
@@ -164,6 +165,25 @@ function incoming(id,x){const r=ref('invites',id),mine=x.color==='r'?'sorteadas'
   B.update(r,{status:'accepted',match:L.id});
   try{await B.commit();join(L.id)}catch(e){toast('O convite não está mais disponível.','err')}}}
 async function treino(oculto,manual){if(S.turn!==g.color){if(manual)toast('Peça a dica na sua vez.');return}const s=S,r=await evalPos(s,12).catch(()=>null);if(!r||S!==s||!live())return;if(oculto){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}
+
+/* layout para celular */
+const cssM=document.createElement('style');cssM.textContent=`
+#board{touch-action:none;user-select:none;-webkit-user-select:none}
+@media(max-width:900px){
+html,body{overflow-x:hidden}
+html body main{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:6px 6px 80px;width:100%;box-sizing:border-box}
+html body .stage{width:min(100%,calc(100dvh - 180px))!important;min-width:min(100%,280px);margin:0 auto}
+html body #panel{width:100%;max-width:none;box-sizing:border-box}
+html body .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+html body button{min-height:44px;touch-action:manipulation}
+html body input,html body select{font-size:16px}
+.tip{display:none}
+#fBtn{right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:8px 14px}
+#fBar{width:100%;box-sizing:border-box}
+#inv{padding:8px}.iw{padding:14px}.og{grid-template-columns:1fr 1fr}
+#chat{justify-content:center}.nums{width:100%;justify-content:space-between}
+}`;
+document.head.append(cssM);
 
 /* detalhes do menu: abertura em destaque e dicas */
 const OP=[['Ruy López','1.e4 e5 2.Cf3 Cc6 3.Bb5','Pressiona o cavalo que defende o peão de e5.','r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R'],
