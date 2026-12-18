@@ -59,7 +59,7 @@ async function pair(o,s){const id=F.doc(F.collection(db,'live')).id,a={uid:me(),
 function stop(){if(!search)return;clearInterval(search.iv);search.un&&search.un();search=null;F.deleteDoc(ref('queue',me())).catch(()=>{})}
 
 async function join(id){stop();pend=false;closeModal();const d=(await F.getDoc(ref('live',id))).data(),color=d.w.uid===me()?'w':'b',opp=color==='w'?d.b:d.w;
- g={id,color,opp,tc:d.tc,chat:0,assist:d.assist,friend:!!d.invite,variant:d.variant||''};window.setVar&&setVar(d.variant||'');const t=$('tc');if(![...t.options].some(o=>o.value===d.tc))t.add(new Option(d.tc,d.tc));t.value=d.tc;
+ g={id,color,opp,tc:d.tc,tid:d.tid||'',tkey:d.tkey||'',chat:0,assist:d.assist,friend:!!d.invite,variant:d.variant||''};window.setVar&&setVar(d.variant||'');const t=$('tc');if(![...t.options].some(o=>o.value===d.tc))t.add(new Option(d.tc,d.tc));t.value=d.tc;
  rk=false;vs={color:color==='w'?'b':'w',elo:opp.elo,online:true};flip=color==='b';pg.hidden=true;baseNew();names();$('chat').hidden=false;$('bNew').disabled=t.disabled=true;
  toast(`Você joga de ${color==='w'?'brancas':'pretas'} contra ${opp.name}.${g.variant&&window.VM&&VM[g.variant]?' Variante: '+VM[g.variant][0]+'.':''}${g.variant==='sobreviva'?' Pretas sobrevivem 30 lances; Brancas precisam dar mate antes.':''}${d.assist==='codigos'?' Códigos liberados para os dois.':''}`);$('code').value='';
  g.un=F.onSnapshot(ref('live',id),s=>sync(s.data()),()=>toast('Conexão com a partida perdida.','err'))}
@@ -105,7 +105,7 @@ updUI=()=>{baseUp();if(live()){$('bAn').disabled=true;$('bDraw').disabled=false;
 finish=(text,kind,winner)=>{if(!g)return baseFin(text,kind,winner);
  // o relógio do adversário tem 4 s de tolerância para o lance chegar
  if(!remote&&winner===g.color&&text.startsWith('Tempo')){flagAt=flagAt||Date.now();if(Date.now()-flagAt<4000)return}
- baseFin(text,kind,winner);flagAt=0;$('chat').hidden=true;$('bNew').disabled=$('tc').disabled=false;
+ baseFin(text,kind,winner);flagAt=0;if(g&&g.tid&&window.PC&&PC.onEnd)PC.onEnd(g,winner);$('chat').hidden=true;$('bNew').disabled=$('tc').disabled=false;
  if(!remote)setTimeout(()=>send({status:'over',winner:winner||'',reason:text}),300);
  const r=!winner?'E':winner===g.color?'V':'D';localStorage.setItem(key_(),JSON.stringify([{r,opp:g.opp.name,tc:g.tc,n:Math.ceil(mv.length/2)},...record()].slice(0,50)));
  if(g.trio){const d0=T&&T.d,host=!!d0&&d0.host===me();if($('tchat'))$('tchat').hidden=true;setTimeout(()=>{const b=$('mNew');if(b){b.textContent=host?'Revanche (novo lobby)':'Fechar';b.onclick=()=>{closeModal();trioFim(host,d0)}}},1100);return}
@@ -121,7 +121,7 @@ $('bDraw').onclick=e=>{if(!live())return g?undefined:oDraw(e);
 $('bMenu').onclick=e=>{if(live()){toast('Termine ou desista da partida antes de sair.');return}leave();oMenu(e)};
 $('bNew').onclick=e=>{leave();oNew(e)};
 for(const id of['cBots','cFriend','bBot']){const o=$(id).onclick;$(id).onclick=e=>{if(live())return toast('Há uma partida online em andamento.');leave();o&&o(e)}}
-$('cOn').onclick=lobby;addEventListener('pagehide',stop);
+$('cOn').onclick=lobby;window.PC={fire,join,fb:()=>({F,db,ref,me}),onEnd:null};addEventListener('pagehide',stop);
 
 /* modo fantasma (só contra o Stockfish): o melhor lance vai para o celular, sem seta */
 const NOME={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
