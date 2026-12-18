@@ -12,10 +12,11 @@ const N=[['Dmitri_K','RU','m'],['sasha_volkov88','RU','m'],['NikitaSokolov','RU'
 ['emre_tr','TR','m'],['Elif.K','TR','f'],['yusuf_77','TR','m'],['oleksiy_p','UA','m'],['Marta_UA','UA','f'],['ahmed_hassan','EG','m'],['kenji_s','JP','m'],['mateo_ar','AR','m'],['valentina_cl','CL','f'],['liam_oconnor','IE','m'],['oscar_nilsson','SE','m']];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 let last='';
-const pick=()=>{let n;do n=N[rnd(0,N.length-1)];while(n[0]===last);last=n[0];const [name,cc,g]=n,i=rnd(1,95);
+const mk=(name,cc,g)=>{const i=rnd(1,95);
  const ini=name[0].toUpperCase(),hue=rnd(0,359),fb=`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="hsl(${hue} 35% 38%)"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="sans-serif">${ini}</text></svg>`)}`;
  const img=new Image();img.alt=name;img.style.cssText='width:100%;height:100%;object-fit:cover';img.onerror=()=>{img.onerror=null;img.src=fb};img.src=`https://randomuser.me/api/portraits/${g==='f'?'women':'men'}/${i}.jpg`;
  return{name,cc,img}};
+const pick=()=>{let n;do n=N[rnd(0,N.length-1)];while(n[0]===last);last=n[0];return mk(...n)};window.PCN=N;window.PCmk=mk;
 const css=document.createElement('style');css.textContent='.cc{display:inline-block;margin-left:6px;padding:1px 5px;border:1px solid #d9b36c55;border-radius:4px;font:700 10px/14px sans-serif;color:#d9b36c;vertical-align:middle}';document.head.append(css);
 const s0=setup;
 setup=function(kind){
