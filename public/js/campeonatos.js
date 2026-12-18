@@ -59,7 +59,18 @@ const mineOwn=t=>t.owner===me()||adm,inT=t=>(t.pids||[]).includes(me());
 async function tick(){if(!fb||!cl().user)return;const{F,ref}=fb;
  for(const t of T){if(!mineOwn(t))continue;
   if(t.status==='open'&&t.startAt&&Date.now()>=t.startAt&&(t.pids||[]).length>=2)await begin(t,true);
-  else if(t.status==='running'){const s=step(t);if(s)await advance(t,s)}}}
+  else if(t.status==='running'){const o={},E=u=>(t.players.find(p=>p.uid===u)||{}).elo||1000;
+   for(const r of rk(t))t.rs[r].forEach((p,i)=>{const k=r+'_'+i;if(p.b&&!(t.res||{})[k]&&isF(p.w)&&isF(p.b)){const x=Math.random(),pw=1/(1+Math.pow(10,(E(p.b)-E(p.w))/400));o['res.'+k]=x<.14?'1/2-1/2':x<.14+.86*pw?'1-0':'0-1'}});
+   if(Object.keys(o).length){await F.updateDoc(ref('tournaments',t.id),o);continue}
+   const s=step(t);if(s)await advance(t,s)}}}
+const isF=u=>String(u).startsWith('bot_');
+async function addFakes(t){const{F,ref}=fb,N=window.PCN||[],used=new Set(t.players.map(p=>p.name)),need=t.max-t.players.length;if(need<=0)return toast('Todas as vagas já estão preenchidas.');
+ const real=t.players.filter(p=>!isF(p.uid)),base=real.length?real.reduce((s,p)=>s+p.elo,0)/real.length:1000,pool=N.filter(n=>!used.has(n[0])).sort(()=>Math.random()-.5),add=[];
+ for(let i=0;i<need;i++){const n=pool[i]||[`Jogador${Math.floor(Math.random()*9e4+1e4)}`,'BR','m'];add.push({uid:'bot_'+Math.random().toString(36).slice(2,10),name:n[0],cc:n[1],g:n[2],elo:Math.max(400,Math.min(2400,Math.round(base+(Math.random()-.5)*600))),fake:true})}
+ const pl=[...t.players,...add];try{await F.updateDoc(ref('tournaments',t.id),{players:pl,pids:pl.map(p=>p.uid)});toast(add.length+' jogadores adicionados.')}catch(e){toast('Erro: '+(e.code||e.message),'err')}}
+async function playBot(t,r,i,opp,c){const T=$('tc');if(![...T.options].some(o=>o.value===t.tc))T.add(new Option(TCL[t.tc]||t.tc,t.tc));T.value=t.tc;
+ const f=window.PCmk?PCmk(opp.name,opp.cc||'',opp.g||'m'):{name:opp.name,cc:'',img:new Image()};closeModal();pg.hidden=true;rk=false;vs={elo:opp.elo,color:c==='w'?'b':'w',fake:f};flip=c==='b';newGame();window.PCT_loc={tid:t.id,key:r+'_'+i,f}}
+const rg0=recordGame;recordGame=function(tx,k,w){const L=window.PCT_loc;rg0(tx,k,w);if(L&&vs&&vs.fake===L.f&&fb){window.PCT_loc=null;fb.F.updateDoc(fb.ref('tournaments',L.tid),{['res.'+L.key]:w?(w==='w'?'1-0':'0-1'):'1/2-1/2'}).catch(e=>console.warn(e))}};
 async function begin(t,quiet){const{F,ref}=fb;if((t.players||[]).length<2)return toast('São necessários ao menos 2 inscritos.','err');
  const x={...t};const o={status:'running',startedAt:Date.now(),rs:start(x),res:{}};if(t.fmt==='swiss'&&!t.nr)o.nr=Math.max(3,Math.ceil(Math.log2(t.players.length))+1);
  if(t.fmt==='arena')o.endAt=Date.now()+(t.dur||30)*60000;
@@ -104,12 +115,12 @@ function detail(t){const st=table(t),mine=inT(t),own=mineOwn(t),ks=rk(t),canMe=u
  <p class="mut">${esc(t.desc||'')} ${t.fmt==='arena'&&t.endAt?'Termina em '+new Date(t.endAt).toLocaleTimeString('pt-BR',{timeStyle:'short'})+'. Vitória 2 pts, empate 1, sequência de 2 vitórias vale pontos dobrados.':''}${t.fmt==='swiss'?` Rodadas: ${t.nr||'automático'}. Desempate: Buchholz, Sonneborn-Berger, vitórias.`:''}</p>
  <p>${(t.pids||[]).length}/${t.max} inscritos${t.startAt&&t.status==='open'?' · início '+new Date(t.startAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):''}</p>
  <p>${t.status==='open'?(mine?'<button data-ta="leave">Sair do torneio</button>':(t.pids||[]).length<t.max?'<button class="pri" data-ta="join">Inscrever-se</button>':'<span class="mut">Lotado</span>'):''}
- ${own&&t.status==='open'?'<button class="pri" data-ta="begin">Iniciar agora</button>':''}${own&&t.status==='running'?'<button data-ta="next">Verificar e avançar rodada</button> <button data-ta="end">Encerrar torneio</button>':''}${own&&t.status==='done'&&nxt?`<button data-ta="promo" data-id="${nxt.id}">Promover classificados para ${PH[nxt.phase]}</button>`:''}</p>
+ ${adm&&t.status==='open'&&(t.players||[]).length<t.max?'<button data-ta="fakes">Adicionar jogadores</button> ':''}${own&&t.status==='open'?'<button class="pri" data-ta="begin">Iniciar agora</button>':''}${own&&t.status==='running'?'<button data-ta="next">Verificar e avançar rodada</button> <button data-ta="end">Encerrar torneio</button>':''}${own&&t.status==='done'&&nxt?`<button data-ta="promo" data-id="${nxt.id}">Promover classificados para ${PH[nxt.phase]}</button>`:''}</p>
  ${t.champ?`<h3>Campeão: ${esc(t.champ.name)}</h3>`:''}</div>
  ${t.status!=='open'?`<div class="bx tn"><h3>Classificação ao vivo</h3><div class="sc"><table><tr><th>#</th><th>Jogador</th><th>Pts</th><th title="Buchholz">BH</th><th title="Sonneborn-Berger">SB</th><th>V</th><th>E</th><th>D</th></tr>${st.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name)} <small class="mut">${x.elo}</small>${x.hot?' <span class="hot">sequência</span>':''}</td><td><b>${x.pts}</b></td><td>${x.bh}</td><td>${x.sb}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td></tr>`).join('')}</table></div></div>
  <div class="bx tn"><h3>${t.fmt==='ko'?'Chave':'Rodadas e partidas'}</h3><div class="${t.fmt==='ko'?'rds':''}">${pairs}</div></div>`
  :`<div class="bx tn"><h3>Inscritos</h3>${(t.players||[]).map(p=>`<p>${esc(p.name)} <small class="mut">${p.elo}</small></p>`).join('')||'<p class="mut">Ninguém inscrito ainda.</p>'}</div>`}`)}
-async function play(t,r,i){const{F,db,ref}=fb,p=t.rs[r][i],id=`${t.id}_${r}_${i}`,W=t.players.find(x=>x.uid===p.w),B=t.players.find(x=>x.uid===p.b),ms=+t.tc.split('+')[0]*1000;
+async function play(t,r,i){const{F,db,ref}=fb,p=t.rs[r][i],oq=t.players.find(x=>x.uid===(p.w===me()?p.b:p.w));if(oq&&isF(oq.uid))return playBot(t,r,i,oq,p.w===me()?'w':'b');const id=`${t.id}_${r}_${i}`,W=t.players.find(x=>x.uid===p.w),B=t.players.find(x=>x.uid===p.b),ms=+t.tc.split('+')[0]*1000;
  try{const d=await F.getDoc(ref('live',id));if(!d.exists())await F.setDoc(ref('live',id),{players:[p.w,p.b],w:{uid:W.uid,name:W.name,elo:W.elo},b:{uid:B.uid,name:B.name,elo:B.elo},tc:t.tc,moves:[],clk:{w:ms,b:ms},status:'playing',winner:'',reason:'',draw:'',chat:{by:'',i:0,n:0},lastAt:F.serverTimestamp(),tid:t.id,tkey:r+'_'+i});
   await PC.join(id)}catch(e){toast('Não foi possível abrir a partida: '+(e.code||e.message),'err')}}
 if(window.PC)PC.onEnd=(g,w)=>{if(!fb)return;const r=w?(w==='w'?'1-0':'0-1'):'1/2-1/2';fb.F.updateDoc(fb.ref('tournaments',g.tid),{['res.'+g.tkey]:r}).catch(e=>console.warn(e))};
@@ -117,7 +128,7 @@ pg.addEventListener('click',async e=>{const b=e.target.closest('[data-ta]');if(!
  if(a==='tab'){view=b.dataset.v;cur=null;render()}else if(a==='open'){cur=b.dataset.id;render()}else if(a==='back'){cur=null;render()}
  else if(a==='join'){try{const P=cl().profile,[x,y]=t.tc.split('+');await F.updateDoc(ref('tournaments',t.id),{players:F.arrayUnion({uid:me(),name:P.username,elo:Math.round(rating(load(),catOf(+x,+y)))}),pids:F.arrayUnion(me())});toast('Inscrição confirmada.')}catch(x){toast('Não foi possível se inscrever: '+(x.code||x.message),'err')}}
  else if(a==='leave'){try{await F.updateDoc(ref('tournaments',t.id),{players:t.players.filter(p=>p.uid!==me()),pids:F.arrayRemove(me())})}catch(x){toast('Erro: '+(x.code||x.message),'err')}}
- else if(a==='begin')begin(t);else if(a==='next'){const s=step(t);s?advance(t,s):toast('Ainda há partidas sem resultado.')}else if(a==='end')advance(t,'done');
+ else if(a==='fakes')addFakes(t);else if(a==='begin')begin(t);else if(a==='next'){const s=step(t);s?advance(t,s):toast('Ainda há partidas sem resultado.')}else if(a==='end')advance(t,'done');
  else if(a==='play')play(t,+b.dataset.r,+b.dataset.i);
  else if(a==='del'){if(confirm('Excluir este torneio?'))F.deleteDoc(ref('tournaments',b.dataset.id)).catch(x=>toast('Erro: '+x.code,'err'))}
  else if(a==='promo'){const top=table(t).slice(0,t.phase==='qualifier'?8:t.phase==='main'?4:2).map(({uid,name,elo})=>({uid,name,elo}));try{await F.updateDoc(ref('tournaments',b.dataset.id),{players:top,pids:top.map(p=>p.uid)});toast('Classificados promovidos.')}catch(x){toast('Erro: '+(x.code||x.message),'err')}}});
