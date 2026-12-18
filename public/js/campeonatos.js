@@ -123,6 +123,7 @@ pg.addEventListener('click',async e=>{const b=e.target.closest('[data-ta]');if(!
  else if(a==='promo'){const top=table(t).slice(0,t.phase==='qualifier'?8:t.phase==='main'?4:2).map(({uid,name,elo})=>({uid,name,elo}));try{await F.updateDoc(ref('tournaments',b.dataset.id),{players:top,pids:top.map(p=>p.uid)});toast('Classificados promovidos.')}catch(x){toast('Erro: '+(x.code||x.message),'err')}}});
 pg.addEventListener('change',async e=>{const s=e.target;if(s.dataset.ta!=='res'||pg.dataset.v!=='t')return;const t=T.find(x=>x.id===cur);if(!s.value)return;try{await fb.F.updateDoc(fb.ref('tournaments',t.id),{['res.'+s.dataset.r+'_'+s.dataset.i]:s.value})}catch(x){toast('Erro: '+(x.code||x.message),'err')}});
 pg.addEventListener('submit',async e=>{e.preventDefault();if(e.target.id==='tf'){const id=await create(e.target);if(id){view='list';cur=id;toast('Torneio criado.');render()}}else if(e.target.id==='sf')season(e.target)});
-document.addEventListener('click',e=>{if(e.target.closest('#cTour')){e.preventDefault();open_()}});
+document.addEventListener('click',e=>{if(e.target.closest('#cTour,#nTr')){e.preventDefault();open_()}});
+window.abrirCampeonatos=open_;
 addEventListener('pagehide',()=>{unsub&&unsub()});
 })();
