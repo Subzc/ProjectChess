@@ -904,7 +904,7 @@ recordGame=function(text,kind,winner){if(replay||!hist.length)return;
  if(vs){rec.color=color;rec.botElo=Math.round(vs.elo)}
  const loc={...rec,at:Date.now()};
  if(vs&&(dev||rk&&!help)){const me=rating(d,cat),sc=winner?(winner===color?1:0):.5;
-  const nv=Math.max(100,Math.round(me+32*(sc-1/(1+10**((vs.elo-me)/400)))*(dev&&sc>1/(1+10**((vs.elo-me)/400))?dev:1)));d.r[cat]=nv;loc.delta=nv-me;
+  const nv=Math.max(100,Math.round(me+32*(sc===0?-(1-1/(1+10**((vs.elo-me)/400))):sc-1/(1+10**((vs.elo-me)/400)))));d.r[cat]=nv;loc.delta=nv-me;
   setTimeout(()=>toast(`Elo ${CAT_N[cat]}: ${me} → ${nv}`),1200)}
  d.h.unshift(loc);d.h=d.h.slice(0,100);store(d);
  const C=cl();if(C&&C.user&&C.profile)C.saveGame(rec).catch(e=>toast('Salvo só neste navegador. Erro na nuvem: '+e.message,'err'))};
@@ -944,7 +944,7 @@ async function hint(auto){if(over||rv||(vs&&S.turn===vs.color)||!okc()){if(!auto
  if(rk&&!cheat()){toast('Na competitiva não há dicas.');return}
  const s=S;help=true;if(cheat())penal(.65);try{const r=await evalPos(s,14);if(r&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}}
 $('bHint').onclick=()=>hint();
-$('code').onchange=()=>{if(cheat()){if(!okc())return toast('Nesta partida online os códigos só valem entre amigos.','err');toast(vs&&!vs.online?'Modo dev ativo: o Elo ganho nesta partida é 35% menor.':'Código ativo.');hint(true)}else if($('code').value)toast('Código inválido.','err')};
+$('code').onchange=()=>{if(cheat()){if(!okc())return toast('Nesta partida online os códigos só valem entre amigos.','err');toast(vs&&!vs.online?'Modo dev ativo: o Elo conta normalmente.':'Código ativo.');hint(true)}else if($('code').value)toast('Código inválido.','err')};
 const mv0=doMove;doMove=function(m){drawArrow(null);mv0(m);if(!replay&&cheat())hint(true)};
 const co0=renderCo;renderCo=function(){co0();if(!hist.length){help=false;dev=false;drawArrow(null);limpar();setTimeout(()=>{if(cheat())hint(true);soprar()},300)}};
 /* ===== CÓDIGOS SECRETOS (só contra o Stockfish): o lance não aparece na tela =====
@@ -962,7 +962,7 @@ const co0=renderCo;renderCo=function(){co0();if(!hist.length){help=false;dev=fal
    Repetir devagar: tecla S ou digite repete
    Repetir: tecla R ou toque na linha de status. Desligar: digite off. */
 let secreto='',ultimo=null,pedido=0;
-const penal=f=>{dev=dev?Math.min(dev,f):f};
+const penal=()=>{dev=1};
 const PECA={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
 const minhaVez=()=>!over&&!rv&&okc()&&(!vs||S.turn!==vs.color);
 /* escolhe a voz em português mais natural que o aparelho tiver */
@@ -1187,7 +1187,7 @@ const css=document.createElement('style');css.textContent=`
 @media(prefers-reduced-motion:reduce){.radar{animation:none}.card{transition:none}}`;
 document.head.append(css);
 
-const TCS=[['60+0','1 min','Bullet'],['120+1','2 | 1','Bullet'],['180+2','3 | 2','Blitz'],['300+0','5 min','Blitz'],['600+0','10 min','Rápida'],['900+10','15 | 10','Rápida']];
+const TCS=[['60+0','1 min','Bullet'],['60+1','1 | 1','Bullet'],['120+1','2 | 1','Bullet'],['180+2','3 | 2','Blitz'],['300+0','5 min','Blitz'],['600+0','10 min','Rápida'],['900+10','15 | 10','Rápida']];
 const MSG=['Boa sorte!','Bom lance!','Ops…','Bom jogo!','Obrigado!'];
 let F,db,g=null,search=null,remote=false,flagAt=0;
 
@@ -1499,7 +1499,7 @@ if(!window.PC){let F_,db_;window.PC={fire:async()=>{if(db_)return true;const C=w
  const A=await import(url);F_=await import(url.replace('firebase-app','firebase-firestore'));db_=F_.getFirestore(A.getApps()[0]);return true},
  fb:()=>({F:F_,db:db_,ref:(c,i)=>F_.doc(db_,c,i)}),join:async()=>toast('Atualize o js/online.js para entrar em partidas de torneio.','err'),cur:()=>null,onEnd:null}}
 const FM={swiss:'Sistema Suíço',rr:'Round Robin',ko:'Mata-mata',arena:'Arena'},PH={qualifier:'Fase classificatória',main:'Fase principal',playoffs:'Playoffs',final:'Grande final'},ST={open:'Inscrições abertas',running:'Em andamento',done:'Encerrado'},
-TCL={'60+0':'1 min','180+2':'3 | 2','300+0':'5 min','600+0':'10 min','900+10':'15 | 10'},RS=['1-0','1/2-1/2','0-1'];
+TCL={'60+0':'1 min','60+1':'1 | 1','180+2':'3 | 2','300+0':'5 min','600+0':'10 min','900+10':'15 | 10'},RS=['1-0','1/2-1/2','0-1'];
 /* ===== motor ===== */
 const rks=t=>Object.keys(t.rs||{}).map(Number).sort((a,b)=>a-b);
 const norm=(t,pr,r)=>{if(r==='1/2-1/2'&&t.fmt==='ko'){const e=u=>(t.players.find(p=>p.uid===u)||{}).elo||0;return e(pr.w)>=e(pr.b)?'1-0':'0-1'}return r};
