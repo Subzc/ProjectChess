@@ -668,10 +668,10 @@ function toFEN(s){let r='';for(let i=0;i<8;i++){let e=0;for(let j=0;j<8;j++){con
 const ENG_URLS=['engine/stockfish-19-lite-single.js','stockfish-19-lite-single.js'];
 const ENG_ERR='Não foi possível iniciar o Stockfish. Confira se stockfish-19-lite-single.js e stockfish-19-lite-single.wasm estão na pasta engine/ (ou ao lado do index.html) e abra o site por um servidor HTTP (ex.: python -m http.server), não clicando duas vezes no arquivo.';
 const Eng={w:null,p:null,cur:null,h:null,seq:0,
- init(){return this.p||(this.p=new Promise((res,rej)=>{let i=0;
-  const next=()=>{if(i>=ENG_URLS.length)return rej(new Error('worker'));let w;
-   try{w=new Worker(ENG_URLS[i++])}catch(e){return next()}
-   const t=setTimeout(()=>{try{w.terminate()}catch(e){}next()},25000);
+ init(){return this.p||(this.p=new Promise((res,rej)=>{let i=0;const U=this.urls||ENG_URLS,TO=this.tmo||25000;
+  const next=()=>{if(i>=U.length)return rej(new Error('worker'));let w;
+   try{w=new Worker(U[i++])}catch(e){return next()}
+   const t=setTimeout(()=>{try{w.terminate()}catch(e){}next()},TO);
    w.onerror=()=>{clearTimeout(t);try{w.terminate()}catch(e){}next()};
    w.onmessage=e=>{const l=String(e.data);if(l==='readyok'){clearTimeout(t);this.w=w;w.onerror=()=>{this.p=null};res()}else if(this.h)this.h(l)};
    w.postMessage('uci');w.postMessage('isready')};next()}).catch(e=>{this.p=null;throw e}))},
@@ -727,8 +727,16 @@ addEventListener('keydown',e=>{if(!rv||$('ov').classList.contains('on'))return;i
 /* ===== 14c. JOGAR CONTRA O STOCKFISH (Fase 2b) ===== */
 const ELO_MIN=1320,ELO_MAX=3190; // faixa calibrada do UCI_Elo da engine; abaixo disso, método próprio aproximado
 /*BOT_START*/
-const Bot=Object.assign({},Eng,{w:null,p:null,cur:null,h:null,seq:0}); // worker separado da análise: opções de força não vazam para ela
+// Bot: tenta o Stockfish 19 completo (single-thread, ~95 MB, bem mais forte) e cai para o lite se o arquivo não existir ou o aparelho for fraco
+const APARELHO_FRACO=(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches)||(navigator.deviceMemory&&navigator.deviceMemory<4);
+const BOT_URLS=APARELHO_FRACO?ENG_URLS:['engine/stockfish-19-single.js','stockfish-19-single.js',...ENG_URLS];
+const Bot=Object.assign({},Eng,{w:null,p:null,cur:null,h:null,seq:0,urls:BOT_URLS,tmo:150000}); // worker separado da análise: opções de força não vazam para ela
 async function botPick(s,elo,color,clkMs){const L=legal(s);if(L.length===1)return L[0];await Bot.init();const send=c=>Bot.w.postMessage(c);
+ if(elo>ELO_MAX){ // 3200: força máxima, sem o limitador de Elo e com mais tempo (respeitando o relógio)
+  if(!Bot.hset){send('setoption name Hash value 64');Bot.hset=1}
+  send('setoption name UCI_LimitStrength value false');send('setoption name Skill Level value 20');
+  let mt=4000;if(clkMs!=null)mt=Math.max(250,Math.min(6000,clkMs/30));
+  const r=await Bot.go(toFEN(s),'movetime '+Math.round(mt),1);return r&&r[0]?L.find(m=>uciOf(m)===r[0].pv[0])||null:null}
  if(elo>=ELO_MIN){send('setoption name UCI_LimitStrength value true');send('setoption name UCI_Elo value '+Math.min(elo,ELO_MAX));
   let mt=Math.max(150,Math.min(1500,200+elo*.4));if(clkMs!=null)mt=Math.min(mt,Math.max(80,clkMs/40));
   const r=await Bot.go(toFEN(s),'movetime '+Math.round(mt),1);return r&&r[0]?L.find(m=>uciOf(m)===r[0].pv[0])||null:null}
@@ -739,7 +747,7 @@ async function botPick(s,elo,color,clkMs){const L=legal(s);if(L.length===1)retur
  let u=Math.random()*w.reduce((a,b)=>a+b,0),k=0;while(k<w.length-1&&(u-=w[k])>0)k++;
  return L.find(m=>uciOf(m)===ls[k].pv[0])||null}
 /*BOT_END*/
-async function botTurn(){const my=gid;if(!vs||over||rv||S.turn!==vs.color)return;setStatus('Stockfish está pensando…');const t0=Date.now();let m=null;
+async function botTurn(){const my=gid;if(!vs||over||rv||S.turn!==vs.color)return;setStatus(Bot.w?'Stockfish está pensando…':'Carregando o Stockfish (na primeira vez pode levar um pouco)…');const t0=Date.now();let m=null;
  try{m=await botPick(S,vs.elo,vs.color,tcSec?clk[vs.color]:null)}catch(e){setStatus(ENG_ERR);return}
  const wait=500-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
  if(my!==gid||over||!vs||S.turn!==vs.color||pend||!m)return;doMove(m)}
@@ -753,7 +761,7 @@ $('bBot').onclick=()=>{const e0=vs?vs.elo:1500;
  <p style="color:var(--mut);font-size:13px;margin:6px 0">Usa o controle de tempo selecionado ao lado. Durante a partida a análise do Stockfish fica bloqueada.</p>
  <div class="ctl"><button class="pri" id="bGo">Jogar</button><button id="bPP">Jogar a dois</button></div>`);
  const n=$('bEn'),r=$('bEr'),note=$('bNote'),clamp=v=>Math.max(100,Math.min(3200,Math.round(+v)||1500));
- const upd=()=>{const e=clamp(n.value);note.textContent=e>=ELO_MIN?'Elo calibrado pelo próprio Stockfish (opção UCI_Elo, referência CCRL em controle longo). A força real varia com o tempo de reflexão e não equivale a um Elo Chess.com ou Lichess.':'Abaixo de '+ELO_MIN+' o Stockfish não tem calibração. Uso um método próprio (erros aleatórios ponderados), então o Elo é apenas uma estimativa.'};
+ const upd=()=>{const e=clamp(n.value);note.textContent=e>ELO_MAX?'Força máxima: sem limitador de Elo, motor completo (se o arquivo da pasta engine/ estiver instalado) e até 6 s por lance. É o nível mais difícil.':e>=ELO_MIN?'Elo calibrado pelo próprio Stockfish (opção UCI_Elo, referência CCRL em controle longo). A força real varia com o tempo de reflexão e não equivale a um Elo Chess.com ou Lichess.':'Abaixo de '+ELO_MIN+' o Stockfish não tem calibração. Uso um método próprio (erros aleatórios ponderados), então o Elo é apenas uma estimativa.'};
  n.oninput=()=>{r.value=clamp(n.value);upd()};r.oninput=()=>{n.value=r.value;upd()};upd();
  $('bGo').onclick=()=>{const e=clamp(n.value);let c=$('bC').value;if(c==='r')c=Math.random()<.5?'w':'b';closeModal();vs={elo:e,color:c==='w'?'b':'w'};flip=c==='b';newGame()};
  $('bPP').onclick=()=>{closeModal();vs=null;flip=false;newGame()}};
