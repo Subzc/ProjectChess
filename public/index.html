@@ -937,7 +937,7 @@ sub('bAnN',[['Partidas salvas',()=>showProfile()]]);
 document.querySelector('#bPlay+.sub').classList.add('open');$('bProf').onclick=null;
 $('bHist').onclick=()=>showProfile();
 const xb=document.createElement('div');xb.id='xb';xb.innerHTML='<button id="bHint" class="pri">Dica</button><input id="code" placeholder="Códigos" aria-label="Códigos" autocomplete="off">';$('status').before(xb);
-const ghost=()=>$('code').value.trim().toLowerCase()==='fantasma',cheat=()=>ghost()||$('code').value.trim().toLowerCase()==='immortal';
+const ghost=()=>$('code').value.trim().toLowerCase()==='fantasma',cheat=()=>ghost()||['immortal','premove'].includes($('code').value.trim().toLowerCase());
 const okc=()=>!vs||!vs.online||!!(window.codesOk&&codesOk()); // códigos: bot, mesmo aparelho e amigos online
 async function hint(auto){if(over||rv||(vs&&S.turn===vs.color)||!okc()){if(!auto)toast('A dica vale na sua vez, em partida com bot ou amigos.');return}
  if(rk&&!cheat()){toast('Na competitiva não há dicas.');return}
@@ -2147,6 +2147,29 @@ function endModal(text,kind,winner,lost){
   box.innerHTML=`<div class="pl"><b>${esc(wN)}</b><span></span><b>${esc(bN)}</b></div><div class="pl"><div class="ac2 ${me==='w'?'me':''}">${W.ac}</div><small>Precisão</small><div class="ac2 ${me==='b'?'me':''}">${B.ac}</div></div>
   <table>${T.map((x,k)=>`<tr><td style="color:${x[2]}">${x[0]}</td><td style="color:${x[2]}">${W.n[k]}</td><td>${window.rvIc(k)}</td><td style="color:${x[2]}">${B.n[k]}</td></tr>`).join('')}</table>`},400)}
 {const s0=setup;setup=function(k){window.LK=k;return s0.apply(this,arguments)}}
+</script>
+<style>#ar2{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media(min-width:1180px){main{grid-template-columns:auto minmax(440px,540px);gap:30px}
+ #panel{position:sticky;top:22px;min-height:calc(100dvh - 44px);background:linear-gradient(180deg,#2d2b28,var(--panel) 220px);box-shadow:0 18px 40px -22px #000}
+ .stage .pl{background:var(--panel);border:1px solid #1f1d1b;border-radius:10px;padding:8px 14px;margin:6px 0}.stage .pl .nm{font-weight:800;font-size:16px}.stage .pl .clk{font-size:22px;font-weight:800;background:#1f1d1b;border-radius:8px;padding:4px 12px}
+ #gv .tools{grid-template-columns:repeat(4,1fr)}#moves{min-height:200px}}
+@media(min-width:1700px){main{grid-template-columns:auto minmax(500px,600px)}}</style>
+<script>
+/* código "premove": faz o mesmo que "immortal" (seta verde do melhor lance) e desenha setas azuis com os melhores pré-lances */
+{const code=()=>($('code')?$('code').value.trim().toLowerCase():''),NS='http://www.w3.org/2000/svg';
+let wk=null,wkP=null,cur=null,sig='',job=0;
+const worker=()=>wkP||(wkP=new Promise(res=>{let i=0;const nx=()=>{if(i>=ENG_URLS.length){wkP=null;return res(null)}let x;try{x=new Worker(ENG_URLS[i++])}catch(e){return nx()}
+ const t=setTimeout(()=>{x.terminate();nx()},20000);x.onerror=()=>{clearTimeout(t);nx()};x.onmessage=e=>{if(String(e.data)==='readyok'){clearTimeout(t);x.onmessage=null;wk=x;res(x)}};x.postMessage('uci');x.postMessage('isready')};nx()}));
+async function pmGo(fen,depth,mpv){const x=await worker();if(!x)return[];if(cur){x.postMessage('stop');await cur}
+ let done;cur=new Promise(r=>done=r);const L=[];
+ const out=new Promise(r=>{x.onmessage=e=>{const l=String(e.data);if(l.startsWith('info')&&l.includes(' pv ')){const mp=l.match(/ multipv (\d+)/);L[(mp?+mp[1]:1)-1]=l.split(' pv ')[1].trim().split(' ')}else if(l.startsWith('bestmove')){x.onmessage=null;r(L.filter(Boolean))}}});
+ x.postMessage('setoption name MultiPV value '+mpv);x.postMessage('position fen '+fen);x.postMessage('go depth '+depth);const R=await out;done();cur=null;return R}
+const layer=()=>{let a=$('ar2');if(!a){a=document.createElementNS(NS,'svg');a.id='ar2';a.setAttribute('viewBox','0 0 8 8');$('ar').after(a)}return a};
+const draw=list=>{const q=x=>{const{r,c}=disp((8-+x[1])*8+'abcdefgh'.indexOf(x[0]));return[c+.5,r+.5]};
+ layer().innerHTML=list.map((u,k)=>`<g fill="#3b8eea" stroke="#3b8eea" opacity="${[.85,.6,.42][k]}">${arrowSvg(q(u.slice(0,2)),q(u.slice(2,4)),.15,.3,.2)}</g>`).join('')};
+setInterval(()=>{const on=code()==='premove'&&vs&&!over&&!rv&&!(typeof replay!=='undefined'&&replay)&&S&&S.turn===vs.color&&(!vs.online||!!(window.codesOk&&codesOk())),k=on?[gid,hist.length,flip,S.turn].join():'';
+ if(k===sig)return;sig=k;if($('ar2'))$('ar2').innerHTML='';const my=++job;if(!on)return;
+ pmGo(toFEN(S),12,3).then(L=>{if(my!==job||!L)return;const o=[];for(const pv of L){if(pv.length>1&&legal(S).some(m=>uciOf(m)===pv[0])&&!o.includes(pv[1]))o.push(pv[1])}draw(o.slice(0,3))}).catch(()=>{})},400)}
 </script>
 </body>
 </html>
