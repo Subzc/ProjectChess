@@ -826,7 +826,7 @@ async function showProfile(){const C=cl();if(!C||!C.user||!C.profile)return show
   const mine=g=>g.mode==='local'?null:(g.result==='1/2-1/2'?'E':((g.result==='1-0')===(g.color==='w')?'V':'D'));
   const c={V:0,E:0,D:0};H.forEach(g=>{const m=mine(g);if(m)c[m]++});
   if(!put('pS',`<div>${H.length} partidas salvas · contra o Stockfish: <b style="color:var(--ok)">${c.V}V</b> · ${c.E}E · <b style="color:var(--bad)">${c.D}D</b></div><small class="mut">Partidas de treino não valem ranking. Baseado nas últimas 100.</small>`))return;
-  put('pH',H.length?`<table class="tbl">${H.slice(0,15).map(g=>{const m=mine(g);return`<tr><td>${g.createdAt?g.createdAt.toLocaleDateString('pt-BR'):''}</td><td>${g.mode==='bot'?(g.fake||'Stockfish')+' ('+(g.botElo||'')+')':'Dois jogadores'}</td><td>${CAT_N[g.category]||''}</td><td><span class="chip ${m||'N'}">${m||g.result}</span></td><td>${Math.ceil(g.plies/2)} lances</td></tr>`}).join('')}</table>`:'<div class="empty">Nenhuma partida salva ainda. Jogue logado para registrar o histórico.</div>')}
+  put('pH',H.length?`<table class="tbl">${H.slice(0,15).map(g=>{const m=mine(g);return`<tr><td>${g.createdAt?g.createdAt.toLocaleDateString('pt-BR'):''}</td><td>${g.mode==='bot'?esc(nomeAdv(g))+' ('+(g.botElo||'')+')':'Dois jogadores'}</td><td>${CAT_N[g.category]||''}</td><td><span class="chip ${m||'N'}">${m||g.result}</span></td><td>${Math.ceil(g.plies/2)} lances</td></tr>`}).join('')}</table>`:'<div class="empty">Nenhuma partida salva ainda. Jogue logado para registrar o histórico.</div>')}
  catch(e){put('pS',C.errorMessage(e),1);put('pH','',1)}}
 async function showRank(){const C=cl();
  if(!C||!C.configured){modal('<h2>Classificação</h2><div class="empty">Disponível depois que o Firebase estiver configurado.</div><div class="ctl"><button class="pri" id="mOk">Fechar</button></div>');$('mOk').onclick=closeModal;return}
@@ -914,7 +914,7 @@ function open_(d){closeModal();const snd0=cfg.sound;cfg.sound=false;replay=true;
  over=true;replay=false;cfg.sound=snd0;updUI();startReview()}
 showProfile=function(){const d=load(),C=cl(),name=C&&C.profile?C.profile.username:'Convidado';
  modal(`<h2>${esc(name)}</h2><h3>Meu Elo (competitiva)</h3><p>${['bullet','blitz','rapid','classical'].map(c=>`${CAT_N[c]}: <b>${rating(d,c)}</b>`).join('<br>')}</p>
- <h3>Histórico (toque para analisar)</h3>${d.h.length?d.h.map((g,i)=>`<button class="lnk" data-g="${i}">${new Date(g.at).toLocaleDateString('pt-BR')}, ${g.mode==='bot'?'Stockfish '+g.botElo:'dois jogadores'}, ${g.result}${g.delta!=null?` (${g.delta>0?'+':''}${g.delta})`:''}</button>`).join('<br>'):'<p>Nenhuma partida salva ainda. Termine uma partida para ela aparecer aqui.</p>'}
+ <h3>Histórico (toque para analisar)</h3>${d.h.length?d.h.map((g,i)=>`<button class="lnk" data-g="${i}">${new Date(g.at).toLocaleDateString('pt-BR')}, ${g.mode==='bot'?esc(nomeAdv(g))+' '+g.botElo:'dois jogadores'}, ${g.result}${g.delta!=null?` (${g.delta>0?'+':''}${g.delta})`:''}</button>`).join('<br>'):'<p>Nenhuma partida salva ainda. Termine uma partida para ela aparecer aqui.</p>'}
  <div class="ctl"><button class="pri" id="mOk">Fechar</button>${C&&C.user?'<button id="mOut">Sair da conta</button>':''}</div>`);
  $('mOk').onclick=closeModal;if($('mOut'))$('mOut').onclick=()=>{C.logout();closeModal()};
  $('md').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>open_(d.h[b.dataset.g]))};
@@ -1057,7 +1057,7 @@ mode=r=>setup(r?'rank':'casual');$('bBot').onclick=()=>setup('casual');$('cFrien
 showProfile=async function(tab='geral'){const C=cl(),P=C&&C.profile,id=uid(),d=load(),name=P?P.username:'Convidado';
  const[ban,av]=await Promise.all([idb(id+'ban'),idb(id+'av')]),st_=localStorage.getItem('pc.st'+id)||'';
  const win=g=>g.result==='1/2-1/2'?'E':(g.result==='1-0')===(g.color==='w')?'V':'D',bots=d.h.filter(g=>g.mode==='bot'),cnt=x=>bots.filter(g=>win(g)===x).length;
- const hist_=d.h.length?d.h.map((g,i)=>`<button class="li" data-g="${i}">${new Date(g.at).toLocaleDateString('pt-BR')} · ${g.mode==='bot'?(g.fake||'Stockfish')+' ('+g.botElo+') · '+win(g):'Dois jogadores · '+g.result}${g.delta!=null?` · ${g.delta>0?'+':''}${g.delta} Elo`:''}</button>`).join(''):'<p>Partidas finalizadas aparecem aqui.</p>';
+ const hist_=d.h.length?d.h.map((g,i)=>`<button class="li" data-g="${i}">${new Date(g.at).toLocaleDateString('pt-BR')} · ${g.mode==='bot'?esc(nomeAdv(g))+' ('+g.botElo+') · '+win(g):'Dois jogadores · '+g.result}${g.delta!=null?` · ${g.delta>0?'+':''}${g.delta} Elo`:''}</button>`).join(''):'<p>Partidas finalizadas aparecem aqui.</p>';
  const stats=`<div class="bx"><h3>Elo</h3>${CATS.map(c=>`<p>${CAT_N[c]}: <b>${rating(d,c)}</b> · ${titleOf(rating(d,c))}</p>`).join('')}<p>${cnt('V')} vitórias, ${cnt('E')} empates, ${cnt('D')} derrotas</p></div>`;
  page(`<div class="bx hd">${ban?`<img class="ban" src="${ban}" alt="">`:'<div class="ban0"></div>'}<div class="hi"><img class="av2" id="av2" src="${av||`data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23888'%3E%3Ccircle cx='12' cy='7' r='3.5'/%3E%3Cpath d='M9 11h6l-2 2 3 6H8l3-6zM6 20h12v2H6z'/%3E%3C/svg%3E`}" alt="Foto"><div><h1>${esc(name)} <small>${esc(P&&P.country||'')}</small></h1><input id="stx" placeholder="Insira um status aqui" value="${esc(st_)}"><p>${d.h.length} partidas</p></div></div>
  <p><button id="eb1">Trocar banner</button> <button id="ea">Trocar foto</button> ${C&&C.user?'<button id="out">Sair</button>':''}</p><div class="tabs">${[['geral','Visão geral'],['part','Partidas'],['est','Estatísticas']].map(([k,t])=>`<button data-tb="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</div></div>
@@ -1672,7 +1672,7 @@ const list=d.h.filter(F[tab][1]);
 modal(`<div class="ph2"><span class="avl">${ic('pawn')}</span><div><h2>${name}</h2><p class="mut">${d.h.length} partidas: ${n.V} vitórias, ${n.E} empates, ${n.D} derrotas</p></div></div>
 <p>${['bullet','blitz','rapid','classical'].map(c=>`${CAT_N[c]} <b>${rating(d,c)}</b>`).join(' &nbsp; ')}</p>
 <div class="gtabs">${Object.keys(F).map(k=>`<button data-t="${k}" class="${k===tab?'on':''}">${F[k][0]}</button>`).join('')}</div>
-${list.slice(0,30).map(g=>{const i=d.h.indexOf(g),s=g.moves.join(' '),o=OP.find(x=>(s+' ').startsWith(x[0]+' ')),opp=g.mode==='bot'?'Stockfish ('+g.botElo+')':esc(g.opp||(g.mode==='online'?'Adversário':'Segundo jogador')),me=g.mode==='local'?'Brancas':name+' ('+rating(d,g.category)+')';
+${list.slice(0,30).map(g=>{const i=d.h.indexOf(g),s=g.moves.join(' '),o=OP.find(x=>(s+' ').startsWith(x[0]+' ')),opp=g.mode==='bot'?esc(nomeAdv(g))+' ('+g.botElo+')':esc(g.opp||(g.mode==='online'?'Adversário':'Segundo jogador')),me=g.mode==='local'?'Brancas':name+' ('+rating(d,g.category)+')';
 return `<div class="gh">${mini(g.moves)}<div><p>${ic(g.mode==='bot'?'bot':'users')} ${g.tc.split('+').map((v,k)=>k?v:v/60).join(' + ')}</p><p><b>${g.color==='b'?opp:me}</b> ${g.result.split('-')[0]}</p><p><b>${g.color==='b'?me:opp}</b> ${g.result.split('-')[1]}</p>
 <small><span>${o?o[1]:'Abertura livre'}</span><span>${Math.ceil(g.moves.length/2)} lances</span><span>${esc(g.reason||'')}</span><span>${new Date(g.at).toLocaleDateString('pt-BR')}</span>${g.delta!=null?`<span>Elo ${g.delta>0?'+':''}${g.delta}</span>`:''}</small></div>
 <div class="ga"><button data-g="${i}">${ic('search')} Revisar</button><button data-f="${i}" aria-pressed="${!!g.fav}">${ic(g.fav?'check':'heart')} ${g.fav?'Favorita':'Favoritar'}</button></div></div>`}).join('')||'<p class="mut">Nenhuma partida aqui ainda.</p>'}
@@ -1835,7 +1835,7 @@ const TCG=[['Bullet',['60+0','60+1','120+1']],['Blitz',['180+0','180+2','300+0',
 const resOf=g=>g.color?(g.result==='1/2-1/2'?'E':(g.result==='1-0')===(g.color==='w')?'V':'D'):'';
 function streak(d){const ds=new Set(d.h.map(g=>new Date(g.at).toDateString()));let n=0,x=new Date();if(!ds.has(x.toDateString()))x.setDate(x.getDate()-1);while(ds.has(x.toDateString())){n++;x.setDate(x.getDate()-1)}return n}
 async function renderHome(){const d=load(),C=cl(),av=await idb(uid()+'av'),h=$('home'),sk=streak(d),mine=d.h.filter(g=>g.color),n={V:0,E:0,D:0};mine.forEach(g=>n[resOf(g)]++);
- const rows=d.h.slice(0,3).map((g,i)=>{const r=resOf(g);return`<button class="hg" data-g="${i}"><i class="${r}">${r||'•'}</i><span>${g.mode==='bot'?'Stockfish '+g.botElo:'Dois jogadores'}<small>${lbl(g.tc)} · ${Math.ceil(g.moves.length/2)} lances · ${new Date(g.at).toLocaleDateString('pt-BR')}${g.delta!=null?` · ${g.delta>0?'+':''}${g.delta} Elo`:''}</small></span>${I('go','go2')}</button>`}).join('');
+ const rows=d.h.slice(0,3).map((g,i)=>{const r=resOf(g);return`<button class="hg" data-g="${i}"><i class="${r}">${r||'•'}</i><span>${g.mode==='bot'?esc(nomeAdv(g))+' '+g.botElo:'Dois jogadores'}<small>${lbl(g.tc)} · ${Math.ceil(g.moves.length/2)} lances · ${new Date(g.at).toLocaleDateString('pt-BR')}${g.delta!=null?` · ${g.delta>0?'+':''}${g.delta} Elo`:''}</small></span>${I('go','go2')}</button>`}).join('');
  h.innerHTML=`<div class="hh"><div class="l"><button class="hav" id="hAv" aria-label="Perfil">${av?`<img src="${av}" alt="">`:I('user')}</button><span class="stk${sk?' hot':''}">${I('flame')}${sk}</span></div>
   <span class="hlogo"><b>${I('pawn')}</b>ProjectChess</span>
   <div class="r"><button class="hic" id="hRk" aria-label="Ranking">${I('chart')}</button><button class="hic" id="hSt" aria-label="Configurações">${I('sl')}</button></div></div>
@@ -1938,7 +1938,7 @@ showProfile=async function(tab,filter='all'){
  const born=(C&&C.user&&C.user.metadata&&C.user.metadata.creationTime)||(d.h.length&&Math.min(...d.h.map(g=>+new Date(g.at))));
  const F={all:['Todas',g=>1],fav:['Favoritas',g=>g.fav],online:['Ao vivo',g=>g.mode==='online'],bot:['Bot',g=>g.mode==='bot'],local:['Local',g=>g.mode==='local']};
  const none=(i,t,s)=>`<div class="vz">${ic(i)}<b>${t}</b><span>${s}</span></div>`;
- const rows=l=>l.map(g=>{const i=d.h.indexOf(g),opp=g.mode==='bot'?'Stockfish '+g.botElo:esc(g.opp||(g.mode==='online'?'Adversário':'Segundo jogador'));
+ const rows=l=>l.map(g=>{const i=d.h.indexOf(g),opp=g.mode==='bot'?esc(nomeAdv(g))+' '+g.botElo:esc(g.opp||(g.mode==='online'?'Adversário':'Segundo jogador'));
   return`<div class="gh">${mini(g.moves)}<div><p><b>${opp}</b> ${g.result}</p><small>${Math.ceil(g.moves.length/2)} lances, ${new Date(g.at).toLocaleDateString('pt-BR')}</small></div><div class="ga"><button data-g="${i}">${ic('search')} Revisar</button><button data-f="${i}">${ic(g.fav?'check':'heart')} ${g.fav?'Favorita':'Favoritar'}</button></div></div>`}).join('')||none('pawn','Sem Histórico de Partida','Partidas finalizadas serão mostradas aqui');
  const box=(t,h)=>`<div class="bx"><h3>${t}</h3>${h}</div>`;
  const elo=`<div class="pfr">${[['bullet','zap'],['blitz','fire'],['rapid','clock'],['classical','trophy']].map(([c,i])=>`<div>${ic(i)} ${CAT_N[c]}<b>${rating(d,c)}</b></div>`).join('')}</div>`;
@@ -2113,10 +2113,16 @@ loadSounds=async function(){if(!actx)return;await Promise.all(Object.keys(MP3).m
 let fimMate=false;
 snd=function(name,force){if(name==='game-start')fimMate=false;if((name==='victory'||name==='defeat')&&fimMate){fimMate=false;return}if((!cfg.sound&&!force)||!EV[name])return;const a=name==='move'?(eu?'move-self':'move-opponent'):ARQ[name];
  if(a&&actx&&buf[a]){mix.gain.value=cfg.master*cfg.fx;const src=actx.createBufferSource();src.buffer=buf[a];src.connect(mix);src.start()}};
-const mm=marcarMate;marcarMate=function(v){fimMate=true;snd('victory');mm(v)};
+const mm=marcarMate;marcarMate=function(v){mm(v);snd('victory');fimMate=true};
 const dm=doMove;doMove=function(m){eu=!vs||S.turn!==vs.color;dm(m)};
 const ts=toast;toast=function(t,k,...r){if(k!=='err')snd('notification');return ts(t,k,...r)};
 if(actx)loadSounds()})();
+</script>
+<script>
+/* nome do adversário nos históricos: o mesmo jogador da partida (Sem classificação / Competitiva); Stockfish só no treino */
+function nomeAdv(g){if(g.fake)return g.fake;
+ try{const m=g.moves&&g.moves.join(' '),x=m&&load().h.find(h=>h.fake&&h.moves&&h.moves.join(' ')===m);if(x)return x.fake}catch(e){}
+ return'Stockfish'}
 </script>
 </body>
 </html>
