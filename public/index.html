@@ -533,8 +533,7 @@ function finish(text,kind,winner){over=true;pre=null;psel=-1;plg=[];recordGame(t
  const mate=!!winner&&text.startsWith('Xeque-mate');
  if(mate)marcarMate(winner);else if(winner){const ke=els[kingSq(S,winner==='w'?'b':'w')];if(ke){ke.classList.add(cfg.anim?'shake':'x');setTimeout(()=>ke.classList.add('fall'),cfg.anim?500:0)}}
  setTimeout(()=>{const lost=vs&&winner===vs.color;snd(kind==='win'?(lost?'defeat':'victory'):'draw');if(kind==='win'&&!lost)confetti();
-  modal(`<h2>${kind==='win'?(vs?(lost?'Você perdeu':'Você venceu'):'Fim de jogo'):'Empate'}</h2><p>${text}</p><div class="ctl"><button class="pri" id="mNew">Nova partida</button><button id="mClose">Ver tabuleiro</button></div>`);
-  $('mNew').onclick=()=>{closeModal();newGame()};$('mClose').onclick=closeModal},mate?3200:winner?900:350)}
+  endModal(text,kind,winner,lost)},mate?3200:winner?900:350)}
 function marcarMate(v){const perde=v==='w'?'b':'w',rei=kingSq(S,perde),meu=kingSq(S,v);
  // peça(s) que dão o xeque: testa uma por vez, deixando as outras só como bloqueio
  const bloq=perde==='w'?'P':'p',dando=S.b.map((p,q)=>p&&colorOf(p)===v&&attacked(S.b.map((x,i)=>x&&i!==q&&colorOf(x)===v?bloq:x),rei,v)?q:-1).filter(q=>q>=0);
@@ -2048,12 +2047,12 @@ function ui(){if(!rv){visto=null;parar();document.body.classList.remove('sum');r
  const pts=[];for(let j=0;j<=mv.length;j++)if(rv.ev[j]!=null)pts.push([j,j/n*100,40-wp(rv.ev[j])*.4]);
  g.innerHTML=(pts.length?`<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path fill="#fff" d="M0 40${pts.map(p=>`L${p[1]} ${p[2]}`).join('')}L${pts.at(-1)[1]} 40Z"/><path stroke="#8886" d="M0 20H100"/></svg>`:'')+pts.map(([j,x,y])=>{const t=j?tipo(j):null;return t!=null&&[0,1,2,6,7].includes(t)?`<b style="left:${x}%;top:${y/.4}%;background:${T[t][2]}"></b>`:''}).join('')+`<u style="left:${i/n*100}%"></u>`;
  const lado=c=>{const L=[];for(let j=1;j<=mv.length;j++)if(st[j-1].turn===c&&rv.cls[j]!=null)L.push(j);
-  return{n:T.map((_,t)=>L.filter(j=>tipo(j)===t).length),ac:L.length?(L.reduce((a,j)=>a+Math.max(0,Math.min(100,103.17*Math.exp(-.04354*loss(j))-3.17)),0)/L.length).toFixed(1):'–'}};
- const W=lado('w'),B=lado('b');
+  return{n:T.map((_,t)=>L.filter(j=>tipo(j)===t).length),ac:rvAccuracy(L)}};
+ const W=lado('w'),B=lado('b');window.rvAcc={W,B};
  sum.innerHTML=`<table><tr><td>Jogadores</td><td>Brancas</td><td></td><td>Pretas</td></tr><tr><td>Precisão (estimada)</td><td><span class="ac">${W.ac}</span></td><td></td><td><span class="ac">${B.ac}</span></td></tr>${T.map((x,t)=>`<tr><td>${x[0]}</td><td style="color:${x[2]}">${W.n[t]}</td><td>${ic(t)}</td><td style="color:${x[2]}">${B.n[t]}</td></tr>`).join('')}</table><button class="pri" id="rvGo" ${rv.done?'':'disabled'}>${rv.done?'Começar a Revisão':'Analisando…'}</button>`;
  $('rvGo').onclick=()=>{document.body.classList.remove('sum');showPos(0)}}
 const rm=renderMoves;renderMoves=function(){rm();ui()};
-summary=function(){ui()};})();
+summary=function(){ui()};window.rvT=T;window.rvIc=ic;})();
 </script>
 <style>.pc.oculta{opacity:0!important}body.nevoa:not(.rv) #moves{visibility:hidden}</style>
 <script>
@@ -2123,6 +2122,31 @@ if(actx)loadSounds()})();
 function nomeAdv(g){if(g.fake)return g.fake;
  try{const m=g.moves&&g.moves.join(' '),x=m&&load().h.find(h=>h.fake&&h.moves&&h.moves.join(' ')===m);if(x)return x.fake}catch(e){}
  return'Stockfish'}
+</script>
+<style>#em .pl{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;text-align:center;align-items:center}#em .ac2{font-size:30px;font-weight:800;background:var(--raise,#3a3936);border-radius:8px;padding:8px}#em .ac2.me{outline:2px solid var(--acc,#81b64c)}#em table{width:100%;border-collapse:collapse;margin:10px 0}#em td{padding:5px 8px;text-align:center}#em td:first-child{text-align:left}#em .bt{display:grid;gap:8px;margin-top:12px}#em .bt button{padding:12px;font-weight:700}#em .ld{text-align:center;color:var(--mut,#999);padding:14px}#em .bar{height:6px;border-radius:3px;background:#0004;overflow:hidden}#em .bar i{display:block;height:100%;background:var(--acc,#81b64c);transition:width .3s}</style>
+<script>
+function rvAccuracy(L){if(!L.length||!rv)return'–';const N=mv.length,w=Math.max(2,Math.min(8,Math.floor(N/10))),s=rv.ev.map(wp),a=[],ws=[];
+ for(const j of L){const white=st[j-1].turn==='w',loss=Math.max(0,white?s[j-1]-s[j]:s[j]-s[j-1]);a.push(Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669)));
+  const x=s.slice(Math.max(0,j-w),j+1),m=x.reduce((p,q)=>p+q,0)/x.length;ws.push(Math.max(.5,Math.min(12,Math.sqrt(x.reduce((p,q)=>p+(q-m)**2,0)/x.length))))}
+ const wm=a.reduce((p,q,k)=>p+q*ws[k],0)/ws.reduce((p,q)=>p+q,0),hm=a.length/a.reduce((p,q)=>p+1/Math.max(q,1),0);return((wm+hm)/2).toFixed(1)}
+function endModal(text,kind,winner,lost){
+ const ic=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+ const bot=$('nBot').textContent,top=$('nTop').textContent,wN=flip?top:bot,bN=flip?bot:top,me=vs?(vs.color==='w'?'b':'w'):null;
+ const head=kind==='win'?(vs?(lost?'Você perdeu':'Você venceu'):'Fim de jogo'):'Empate';
+ modal(`<div id="em"><h2>${head}</h2><p>${esc(text)}</p><div id="emB"><div class="ld">${mv.length?'Calculando a precisão com o Stockfish…<div class="bar"><i id="emP" style="width:0"></i></div>':'Partida sem lances para analisar.'}</div></div>
+ <div class="bt"><button class="pri" id="mFind">${ic('search')} Buscar nova partida</button><button id="mNew">Jogar de novo</button><button id="mRev">${ic('chart')} Abrir revisão completa</button><button id="mClose">Ver tabuleiro</button></div></div>`);
+ $('mFind').onclick=()=>{closeModal();if(rv)exitReview();setup(window.LK||(vs&&vs.online?'friend':'casual'))};
+ $('mNew').onclick=()=>{closeModal();if(rv)exitReview();newGame()};
+ $('mRev').onclick=()=>{closeModal()};$('mClose').onclick=()=>{closeModal();if(rv)exitReview()};
+ if(!mv.length)return;
+ Promise.resolve().then(()=>{if(!rv)startReview()});
+ const t=setInterval(()=>{const box=$('emB');if(!box||!$('em')){clearInterval(t);return}
+  if(!rv){box.innerHTML='<div class="ld">A análise não está disponível para esta partida. Use "Ver tabuleiro" e abra a análise depois.</div>';clearInterval(t);return}
+  const p=$('emP');if(p)p.style.width=Math.round(rv.cls.filter(x=>x!=null).length/Math.max(1,mv.length)*100)+'%';
+  if(!rv.done||!window.rvAcc)return;clearInterval(t);const{W,B}=window.rvAcc,T=window.rvT;
+  box.innerHTML=`<div class="pl"><b>${esc(wN)}</b><span></span><b>${esc(bN)}</b></div><div class="pl"><div class="ac2 ${me==='w'?'me':''}">${W.ac}</div><small>Precisão</small><div class="ac2 ${me==='b'?'me':''}">${B.ac}</div></div>
+  <table>${T.map((x,k)=>`<tr><td style="color:${x[2]}">${x[0]}</td><td style="color:${x[2]}">${W.n[k]}</td><td>${window.rvIc(k)}</td><td style="color:${x[2]}">${B.n[k]}</td></tr>`).join('')}</table>`},400)}
+{const s0=setup;setup=function(k){window.LK=k;return s0.apply(this,arguments)}}
 </script>
 </body>
 </html>
