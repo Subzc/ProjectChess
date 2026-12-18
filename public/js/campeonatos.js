@@ -63,6 +63,21 @@ async function tick(){if(!fb||!cl().user)return;const{F,ref}=fb;
    for(const r of rk(t))t.rs[r].forEach((p,i)=>{const k=r+'_'+i;if(p.b&&!(t.res||{})[k]&&isF(p.w)&&isF(p.b)){const x=Math.random(),pw=1/(1+Math.pow(10,(E(p.b)-E(p.w))/400));o['res.'+k]=x<.14?'1/2-1/2':x<.14+.86*pw?'1-0':'0-1'}});
    if(Object.keys(o).length){await F.updateDoc(ref('tournaments',t.id),o);continue}
    const s=step(t);if(s)await advance(t,s)}}}
+/* ===== puxa o jogador para a partida assim que ela começa ===== */
+const seen=new Set(),inGame=()=>!over&&(window.PCT_loc||(PC.cur()&&PC.cur().tid));
+let wt=null,mine=[];
+const ban=document.createElement('div');ban.id='pcBan';ban.hidden=true;document.body.append(ban);
+const bcss=document.createElement('style');bcss.textContent='#pcBan{position:fixed;inset:0;z-index:300;display:grid;place-content:center;text-align:center;padding:20px;background:radial-gradient(70% 60% at 50% 45%,#3c2f1cee,#0c0b0af2);color:#fff}#pcBan[hidden]{display:none}#pcBan h1{margin:0;font-size:clamp(38px,11vw,128px);line-height:1;letter-spacing:.03em;color:#d9b36c;text-shadow:0 0 40px #d9b36c88;animation:pcb .7s ease-out}#pcBan p{font-size:clamp(16px,3vw,26px);margin:14px 0}#pcBan button{font-size:20px;padding:14px 34px}@keyframes pcb{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}';document.head.append(bcss);
+function announce(t,r,i,opp){seen.add(t.id+'_'+r+'_'+i);let n=4;const go=()=>{clearInterval(h);ban.hidden=true;view='list';cur=null;play(t,r,i)};
+ const paint=()=>{ban.innerHTML=`<h1>PARTIDA INICIADA</h1><p>${esc(t.name)}: você enfrenta <b>${esc(opp)}</b></p><p>Entrando na partida em ${n}...</p><p><button class="pri" id="pcGo">Entrar agora</button></p>`;ban.querySelector('#pcGo').onclick=go};
+ paint();ban.hidden=false;const h=setInterval(()=>{if(--n<=0)go();else paint()},1000)}
+function check(){if(!cl().user||!fb||!ban.hidden||inGame())return;
+ for(const t of mine){if(t.status!=='running')continue;for(const r of rk(t))for(const[i,p]of t.rs[r].entries()){const k=t.id+'_'+r+'_'+i;
+  if(!p.b||seen.has(k)||(t.res||{})[r+'_'+i]||(p.w!==me()&&p.b!==me()))continue;
+  const o=t.players.find(x=>x.uid===(p.w===me()?p.b:p.w));if(!T.some(x=>x.id===t.id))T=[...T,t];return announce(t,r,i,o?o.name:'adversário')}}}
+async function watch(){if(wt||!cl().user||!cl().profile)return;wt=1;if(!await PC.fire()){wt=null;return}fb=PC.fb();const{F,db}=fb;
+ F.onSnapshot(F.query(F.collection(db,'tournaments'),F.where('pids','array-contains',me())),s=>{mine=s.docs.map(d=>({id:d.id,...d.data()}));check()},e=>console.warn(e));setInterval(check,3000)}
+setInterval(()=>{try{if(cl().user&&cl().profile)watch()}catch(e){}},3000);
 const isF=u=>String(u).startsWith('bot_');
 async function addFakes(t){const{F,ref}=fb,N=window.PCN||[],used=new Set(t.players.map(p=>p.name)),need=t.max-t.players.length;if(need<=0)return toast('Todas as vagas já estão preenchidas.');
  const real=t.players.filter(p=>!isF(p.uid)),base=real.length?real.reduce((s,p)=>s+p.elo,0)/real.length:1000,pool=N.filter(n=>!used.has(n[0])).sort(()=>Math.random()-.5),add=[];
@@ -112,7 +127,7 @@ function detail(t){const st=table(t),mine=inT(t),own=mineOwn(t),ks=rk(t),canMe=u
   return`<div class="pr ${mn?'me':''}"><span><span class="${n==='1-0'?'win':''}">${esc(names[p.w]||'?')}</span> x <span class="${n==='0-1'?'win':''}">${p.b?esc(names[p.b]||'?'):'(folga)'}</span></span><span>${p.b?(res?`<b>${res==='1/2-1/2'?'1/2':res}</b>`:(mn&&t.status==='running'?`<button data-ta="play" data-r="${r}" data-i="${i}">Jogar</button>`:'<small class="mut">aguardando</small>')):'1-0'}${own&&p.b&&t.status==='running'?` <select data-ta="res" data-r="${r}" data-i="${i}"><option value="">Definir</option>${RS.map(x=>`<option ${x===res?'selected':''}>${x}</option>`).join('')}</select>`:''}</span></div>`}).join('')}</div>`).join('');
  const nxt=T.find(x=>x.official&&x.season===t.season&&x.id!==t.id&&['qualifier','main','playoffs','final'].indexOf(x.phase)===['qualifier','main','playoffs','final'].indexOf(t.phase)+1);
  draw(H(view)+`<div class="bx tn"><p><button data-ta="back">Voltar</button></p><h2>${esc(t.name)}</h2><p><span class="tag">${FM[t.fmt]}</span><span class="tag">${TCL[t.tc]||t.tc}</span><span class="tag">${ST[t.status]}</span>${t.official?`<span class="tag">Oficial${t.phase?' · '+PH[t.phase]:''}${t.season?' · '+esc(t.season):''}</span>`:''}</p>
- <p class="mut">${esc(t.desc||'')} ${t.fmt==='arena'&&t.endAt?'Termina em '+new Date(t.endAt).toLocaleTimeString('pt-BR',{timeStyle:'short'})+'. Vitória 2 pts, empate 1, sequência de 2 vitórias vale pontos dobrados.':''}${t.fmt==='swiss'?` Rodadas: ${t.nr||'automático'}. Desempate: Buchholz, Sonneborn-Berger, vitórias.`:''}</p>
+ <p class="mut">${esc(t.desc||'')} ${t.fmt==='arena'&&t.endAt?'Termina em '+new Date(t.endAt).toLocaleTimeString('pt-BR',{timeStyle:'short'})+'. Vitória 2 pts, empate 1, sequência de 2 vitórias vale pontos dobrados.':''}${' Códigos liberados nas partidas deste torneio.'}${t.fmt==='swiss'?` Rodadas: ${t.nr||'automático'}. Desempate: Buchholz, Sonneborn-Berger, vitórias.`:''}</p>
  <p>${(t.pids||[]).length}/${t.max} inscritos${t.startAt&&t.status==='open'?' · início '+new Date(t.startAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):''}</p>
  <p>${t.status==='open'?(mine?'<button data-ta="leave">Sair do torneio</button>':(t.pids||[]).length<t.max?'<button class="pri" data-ta="join">Inscrever-se</button>':'<span class="mut">Lotado</span>'):''}
  ${adm&&t.status==='open'&&(t.players||[]).length<t.max?'<button data-ta="fakes">Adicionar jogadores</button> ':''}${own&&t.status==='open'?'<button class="pri" data-ta="begin">Iniciar agora</button>':''}${own&&t.status==='running'?'<button data-ta="next">Verificar e avançar rodada</button> <button data-ta="end">Encerrar torneio</button>':''}${own&&t.status==='done'&&nxt?`<button data-ta="promo" data-id="${nxt.id}">Promover classificados para ${PH[nxt.phase]}</button>`:''}</p>
@@ -121,7 +136,8 @@ function detail(t){const st=table(t),mine=inT(t),own=mineOwn(t),ks=rk(t),canMe=u
  <div class="bx tn"><h3>${t.fmt==='ko'?'Chave':'Rodadas e partidas'}</h3><div class="${t.fmt==='ko'?'rds':''}">${pairs}</div></div>`
  :`<div class="bx tn"><h3>Inscritos</h3>${(t.players||[]).map(p=>`<p>${esc(p.name)} <small class="mut">${p.elo}</small></p>`).join('')||'<p class="mut">Ninguém inscrito ainda.</p>'}</div>`}`)}
 async function play(t,r,i){const{F,db,ref}=fb,p=t.rs[r][i],oq=t.players.find(x=>x.uid===(p.w===me()?p.b:p.w));if(oq&&isF(oq.uid))return playBot(t,r,i,oq,p.w===me()?'w':'b');const id=`${t.id}_${r}_${i}`,W=t.players.find(x=>x.uid===p.w),B=t.players.find(x=>x.uid===p.b),ms=+t.tc.split('+')[0]*1000;
- try{const d=await F.getDoc(ref('live',id));if(!d.exists())await F.setDoc(ref('live',id),{players:[p.w,p.b],w:{uid:W.uid,name:W.name,elo:W.elo},b:{uid:B.uid,name:B.name,elo:B.elo},tc:t.tc,moves:[],clk:{w:ms,b:ms},status:'playing',winner:'',reason:'',draw:'',chat:{by:'',i:0,n:0},lastAt:F.serverTimestamp(),tid:t.id,tkey:r+'_'+i});
+ try{const d=await F.getDoc(ref('live',id));if(!d.exists())await F.setDoc(ref('live',id),{players:[p.w,p.b],w:{uid:W.uid,name:W.name,elo:W.elo},b:{uid:B.uid,name:B.name,elo:B.elo},tc:t.tc,moves:[],clk:{w:ms,b:ms},status:'playing',winner:'',reason:'',draw:'',assist:'codigos',chat:{by:'',i:0,n:0},lastAt:F.serverTimestamp(),tid:t.id,tkey:r+'_'+i});
+  else if(d.data().status==='over'){const x=d.data();await F.updateDoc(ref('tournaments',t.id),{['res.'+r+'_'+i]:x.winner?(x.winner==='w'?'1-0':'0-1'):'1/2-1/2'});return toast('Esta partida já tinha terminado. Resultado registrado.')}
   await PC.join(id)}catch(e){toast('Não foi possível abrir a partida: '+(e.code||e.message),'err')}}
 if(window.PC)PC.onEnd=(g,w)=>{if(!fb)return;const r=w?(w==='w'?'1-0':'0-1'):'1/2-1/2';fb.F.updateDoc(fb.ref('tournaments',g.tid),{['res.'+g.tkey]:r}).catch(e=>console.warn(e))};
 pg.addEventListener('click',async e=>{const b=e.target.closest('[data-ta]');if(!b||pg.dataset.v!=='t'||b.tagName==='SELECT')return;const a=b.dataset.ta,t=cur&&T.find(x=>x.id===cur),{F,ref}=fb||{};
