@@ -121,7 +121,7 @@ $('bDraw').onclick=e=>{if(!live())return g?undefined:oDraw(e);
 $('bMenu').onclick=e=>{if(live()){toast('Termine ou desista da partida antes de sair.');return}leave();oMenu(e)};
 $('bNew').onclick=e=>{leave();oNew(e)};
 for(const id of['cBots','cFriend','bBot']){const o=$(id).onclick;$(id).onclick=e=>{if(live())return toast('Há uma partida online em andamento.');leave();o&&o(e)}}
-$('cOn').onclick=lobby;window.PC={fire,join,fb:()=>({F,db,ref,me}),onEnd:null};addEventListener('pagehide',stop);
+$('cOn').onclick=lobby;window.PC={fire,join,fb:()=>({F,db,ref,me}),cur:()=>g,onEnd:null};addEventListener('pagehide',stop);
 
 /* modo fantasma (só contra o Stockfish): o melhor lance vai para o celular, sem seta */
 const NOME={p:'Peão',n:'Cavalo',b:'Bispo',r:'Torre',q:'Dama',k:'Rei'};
