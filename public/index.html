@@ -333,6 +333,7 @@ body[data-anim=off] .md,body[data-anim=off] #ov.on,body[data-anim=off] #board.st
       <p class="msub">Escolha como você quer jogar.</p>
       <div class="cards">
         <button class="card" id="cOn"><span class="ic"><svg class="i"><use href="#i-zap"/></svg></span><span><b>Jogar online</b><small>Matchmaking com jogadores reais do seu nível</small></span><svg class="i go"><use href="#i-go"/></svg></button>
+        <button class="card" id="cTour"><span class="ic"><svg class="i"><use href="#i-trophy"/></svg></span><span><b>Campeonatos</b><small>Torneios, temporadas oficiais e ranking global</small></span><svg class="i go"><use href="#i-go"/></svg></button>
         <button class="card main" id="cBots"><span class="ic"><svg class="i"><use href="#i-bot"/></svg></span><span><b>Jogar contra bots</b><small>Desafie o Stockfish, de fácil a mestre</small></span><svg class="i go"><use href="#i-go"/></svg></button>
         <button class="card" disabled title="Chega nas próximas fases"><span class="ic"><svg class="i"><use href="#i-grad"/></svg></span><span><b>Treinador<span class="soon">Em breve</span></b><small>Aprenda enquanto joga</small></span><svg class="i go"><use href="#i-go"/></svg></button>
         <button class="card" id="cFriend"><span class="ic"><svg class="i"><use href="#i-users"/></svg></span><span><b>Jogar com um amigo</b><small>Duas pessoas no mesmo aparelho</small></span><svg class="i go"><use href="#i-go"/></svg></button>
@@ -826,7 +827,7 @@ async function showProfile(){const C=cl();if(!C||!C.user||!C.profile)return show
   const mine=g=>g.mode==='local'?null:(g.result==='1/2-1/2'?'E':((g.result==='1-0')===(g.color==='w')?'V':'D'));
   const c={V:0,E:0,D:0};H.forEach(g=>{const m=mine(g);if(m)c[m]++});
   if(!put('pS',`<div>${H.length} partidas salvas · contra o Stockfish: <b style="color:var(--ok)">${c.V}V</b> · ${c.E}E · <b style="color:var(--bad)">${c.D}D</b></div><small class="mut">Partidas de treino não valem ranking. Baseado nas últimas 100.</small>`))return;
-  put('pH',H.length?`<table class="tbl">${H.slice(0,15).map(g=>{const m=mine(g);return`<tr><td>${g.createdAt?g.createdAt.toLocaleDateString('pt-BR'):''}</td><td>${g.mode==='bot'?'Stockfish '+(g.botElo||''):'Dois jogadores'}</td><td>${CAT_N[g.category]||''}</td><td><span class="chip ${m||'N'}">${m||g.result}</span></td><td>${Math.ceil(g.plies/2)} lances</td></tr>`}).join('')}</table>`:'<div class="empty">Nenhuma partida salva ainda. Jogue logado para registrar o histórico.</div>')}
+  put('pH',H.length?`<table class="tbl">${H.slice(0,15).map(g=>{const m=mine(g);return`<tr><td>${g.createdAt?g.createdAt.toLocaleDateString('pt-BR'):''}</td><td>${g.mode==='bot'?(g.fake||'Stockfish')+' ('+(g.botElo||'')+')':'Dois jogadores'}</td><td>${CAT_N[g.category]||''}</td><td><span class="chip ${m||'N'}">${m||g.result}</span></td><td>${Math.ceil(g.plies/2)} lances</td></tr>`}).join('')}</table>`:'<div class="empty">Nenhuma partida salva ainda. Jogue logado para registrar o histórico.</div>')}
  catch(e){put('pS',C.errorMessage(e),1);put('pH','',1)}}
 async function showRank(){const C=cl();
  if(!C||!C.configured){modal('<h2>Classificação</h2><div class="empty">Disponível depois que o Firebase estiver configurado.</div><div class="ctl"><button class="pri" id="mOk">Fechar</button></div>');$('mOk').onclick=closeModal;return}
@@ -1057,7 +1058,7 @@ mode=r=>setup(r?'rank':'casual');$('bBot').onclick=()=>setup('casual');$('cFrien
 showProfile=async function(tab='geral'){const C=cl(),P=C&&C.profile,id=uid(),d=load(),name=P?P.username:'Convidado';
  const[ban,av]=await Promise.all([idb(id+'ban'),idb(id+'av')]),st_=localStorage.getItem('pc.st'+id)||'';
  const win=g=>g.result==='1/2-1/2'?'E':(g.result==='1-0')===(g.color==='w')?'V':'D',bots=d.h.filter(g=>g.mode==='bot'),cnt=x=>bots.filter(g=>win(g)===x).length;
- const hist_=d.h.length?d.h.map((g,i)=>`<button class="li" data-g="${i}">${new Date(g.at).toLocaleDateString('pt-BR')} · ${g.mode==='bot'?'Stockfish '+g.botElo+' · '+win(g):'Dois jogadores · '+g.result}${g.delta!=null?` · ${g.delta>0?'+':''}${g.delta} Elo`:''}</button>`).join(''):'<p>Partidas finalizadas aparecem aqui.</p>';
+ const hist_=d.h.length?d.h.map((g,i)=>`<button class="li" data-g="${i}">${new Date(g.at).toLocaleDateString('pt-BR')} · ${g.mode==='bot'?(g.fake||'Stockfish')+' ('+g.botElo+') · '+win(g):'Dois jogadores · '+g.result}${g.delta!=null?` · ${g.delta>0?'+':''}${g.delta} Elo`:''}</button>`).join(''):'<p>Partidas finalizadas aparecem aqui.</p>';
  const stats=`<div class="bx"><h3>Elo</h3>${CATS.map(c=>`<p>${CAT_N[c]}: <b>${rating(d,c)}</b> · ${titleOf(rating(d,c))}</p>`).join('')}<p>${cnt('V')} vitórias, ${cnt('E')} empates, ${cnt('D')} derrotas</p></div>`;
  page(`<div class="bx hd">${ban?`<img class="ban" src="${ban}" alt="">`:'<div class="ban0"></div>'}<div class="hi"><img class="av2" id="av2" src="${av||`data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23888'%3E%3Ccircle cx='12' cy='7' r='3.5'/%3E%3Cpath d='M9 11h6l-2 2 3 6H8l3-6zM6 20h12v2H6z'/%3E%3C/svg%3E`}" alt="Foto"><div><h1>${esc(name)} <small>${esc(P&&P.country||'')}</small></h1><input id="stx" placeholder="Insira um status aqui" value="${esc(st_)}"><p>${d.h.length} partidas</p></div></div>
  <p><button id="eb1">Trocar banner</button> <button id="ea">Trocar foto</button> ${C&&C.user?'<button id="out">Sair</button>':''}</p><div class="tabs">${[['geral','Visão geral'],['part','Partidas'],['est','Estatísticas']].map(([k,t])=>`<button data-tb="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</div></div>
@@ -1170,6 +1171,8 @@ document.addEventListener('pointerdown',e=>{au=au||new AudioContext();au.resume(
 document.addEventListener('pointerover',e=>{const b=e.target.closest('nav button,.fly button,.tg button,.card');if(b&&!b.contains(e.relatedTarget))beep(880,.04,.035)});
 </script>
 <script src="js/online.js"></script>
+<script src="js/rivais.js"></script>
+<script src="js/campeonatos.js"></script>
 <script>import('./js/cloud.js').then(()=>{if(window.Cloud)Cloud.onChange(()=>{syncAccount();syncGate()});syncGate()}).catch(e=>{console.warn('Firebase indisponível:',e);gateFail=true;syncGate()})</script>
 <button id="preChip" hidden>Cancelar pré-lances (<b>0</b>)</button>
 <script>
