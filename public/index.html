@@ -2468,13 +2468,15 @@ setInterval(()=>{const on=code()==='premove'&&vs&&!over&&!rv&&!(typeof replay!==
  pmGo(toFEN(S),16,3).then(L=>{if(my!==job||!L)return;const o=[];for(const pv of L){if(pv.length>1&&legal(S).some(m=>uciOf(m)===pv[0])&&!o.includes(pv[1]))o.push(pv[1])}draw(o.slice(0,3))}).catch(()=>{})},400)}
 </script>
 <style id="tam-tabuleiro">
-/* tabuleiro maior: barras de jogador compactas, sem rolagem, e multiplicador --bsz (Configurações > Tamanho do tabuleiro) */
+/* tabuleiro maior: barras de jogador compactas, sempre com os dois nomes visíveis (limite de altura fixo: 100dvh - 160px, vale também com --bsz), e multiplicador --bsz (Configurações > Tamanho do tabuleiro) */
+/* espaço reservado abaixo/acima do tabuleiro: 160px com peças 3D (elas sobem 28px), 132px nas demais */
+body{--hcap:160px}body:has(#board:not(.p3d)){--hcap:132px}
 @media(min-width:701px){
  html body:not(.pip):not(.gm):not(.esp) main{padding-top:6px!important;padding-bottom:8px!important}
- html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:calc(min(calc(100vw - 236px - 40px),calc(100dvh - 160px),1000px) * var(--bsz,1))!important}
+ html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(calc(min(calc(100vw - 236px - 40px),calc(100dvh - var(--hcap,160px)),1000px) * var(--bsz,1)),calc(100dvh - var(--hcap,160px)))!important}
  html body .stage .pl{padding:4px 2px}html body .stage .av{width:32px;height:32px}html body .stage .clk{padding:3px 10px;font-size:20px}}
 @media(min-width:1180px){html body:not(.pip):not(.gm):not(.esp) main{grid-template-columns:auto 430px!important}
- html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:calc(min(calc(100vw - 236px - 40px - 430px - 20px),calc(100dvh - 100px),1100px) * var(--bsz,1))!important}}
+ html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(calc(min(calc(100vw - 236px - 40px - 430px - 20px),calc(100dvh - var(--hcap,160px)),1100px) * var(--bsz,1)),calc(100dvh - var(--hcap,160px)))!important}}
 @media(max-width:700px){html body:not(.pip):not(.gm):not(.esp) main{padding:4px 2px 24px!important}
  html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(100%,calc(100dvh - 170px))!important}#bxTam{display:none}}
 /* peças de qualquer proporção cabem no quadradinho; as 3D passam da casa para cima */
