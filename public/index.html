@@ -732,6 +732,8 @@ const ELO_MIN=1320,ELO_MAX=3190; // faixa calibrada do UCI_Elo da engine; abaixo
 // Bot: tenta o Stockfish 19 completo (single-thread, ~95 MB, bem mais forte) e cai para o lite se o arquivo não existir ou o aparelho for fraco
 const APARELHO_FRACO=(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches)||(navigator.deviceMemory&&navigator.deviceMemory<4);
 const BOT_URLS=APARELHO_FRACO?ENG_URLS:['engine/stockfish-19-single.js','stockfish-19-single.js',...ENG_URLS];
+Eng.urls=BOT_URLS;Eng.tmo=APARELHO_FRACO?25000:90000; // dicas e códigos usam o Stockfish completo (mais forte) quando o aparelho aguenta
+const PREC='depth 24 movetime 4500'; // precisão máxima dos códigos: busca profunda, limitada a 4,5 s
 const Bot=Object.assign({},Eng,{w:null,p:null,cur:null,h:null,seq:0,urls:BOT_URLS,tmo:150000}); // worker separado da análise: opções de força não vazam para ela
 async function botPick(s,elo,color,clkMs){const L=legal(s);if(L.length===1)return L[0];await Bot.init();const send=c=>Bot.w.postMessage(c);
  if(elo>ELO_MAX){ // 3200: força máxima, sem o limitador de Elo e com mais tempo (respeitando o relógio)
@@ -951,7 +953,9 @@ const ghost=()=>$('code').value.trim().toLowerCase()==='fantasma',cheat=()=>ghos
 const okc=()=>window.mirror?window.mirrorOk!==false:(!vs||!vs.online||!!(window.codesOk&&codesOk())); // códigos: bot, mesmo aparelho e amigos online
 async function hint(auto){if(over||rv||(vs&&S.turn===vs.color)||!okc()){if(!auto)toast('A dica vale na sua vez, em partida com bot ou amigos.');return}
  if(rk&&!cheat()){toast('Na competitiva não há dicas.');return}
- const s=S;help=true;if(cheat())penal(.65);try{const r=await evalPos(s,14);if(r&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}}
+ const s=S;help=true;if(cheat())penal(.65);try{Eng.stop(); // cancela a busca antiga
+  const r0=await evalPos(s,14);if(r0&&S===s&&!over&&!ghost())drawArrow(r0.best); // seta rápida primeiro
+  const r=await evalPos(s,PREC);if(r&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}}
 $('bHint').onclick=()=>hint();
 $('code').onchange=()=>{const v2=$('code').value.trim().toLowerCase();if(v2==='premove2'||v2==='immortal2'){window.abrirEspelho&&abrirEspelho(v2);return}if(cheat()){if(!okc())return toast('Nesta partida online os códigos só valem entre amigos.','err');toast(vs&&!vs.online?'Modo dev ativo: o Elo conta normalmente.':'Código ativo.');hint(true)}else if($('code').value)toast('Código inválido.','err')};
 const mv0=doMove;doMove=function(m){drawArrow(null);mv0(m);if(!replay&&cheat())hint(true)};
@@ -2402,7 +2406,7 @@ const draw=list=>{const q=x=>{const{r,c}=disp((8-+x[1])*8+'abcdefgh'.indexOf(x[0
  layer().innerHTML=list.map((u,k)=>`<g fill="#3b8eea" stroke="#3b8eea" opacity="${[.85,.6,.42][k]}">${arrowSvg(q(u.slice(0,2)),q(u.slice(2,4)),.15,.3,.2)}</g>`).join('')};
 setInterval(()=>{const on=code()==='premove'&&vs&&!over&&!rv&&!(typeof replay!=='undefined'&&replay)&&S&&S.turn===vs.color&&(!vs.online||!!(window.codesOk&&codesOk())),k=on?[gid,hist.length,flip,S.turn].join():'';
  if(k===sig)return;sig=k;if($('ar2'))$('ar2').innerHTML='';const my=++job;if(!on)return;
- pmGo(toFEN(S),12,3).then(L=>{if(my!==job||!L)return;const o=[];for(const pv of L){if(pv.length>1&&legal(S).some(m=>uciOf(m)===pv[0])&&!o.includes(pv[1]))o.push(pv[1])}draw(o.slice(0,3))}).catch(()=>{})},400)}
+ pmGo(toFEN(S),16,3).then(L=>{if(my!==job||!L)return;const o=[];for(const pv of L){if(pv.length>1&&legal(S).some(m=>uciOf(m)===pv[0])&&!o.includes(pv[1]))o.push(pv[1])}draw(o.slice(0,3))}).catch(()=>{})},400)}
 </script>
 </body>
 </html>
