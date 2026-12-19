@@ -2468,12 +2468,15 @@ setInterval(()=>{const on=code()==='premove'&&vs&&!over&&!rv&&!(typeof replay!==
  pmGo(toFEN(S),16,3).then(L=>{if(my!==job||!L)return;const o=[];for(const pv of L){if(pv.length>1&&legal(S).some(m=>uciOf(m)===pv[0])&&!o.includes(pv[1]))o.push(pv[1])}draw(o.slice(0,3))}).catch(()=>{})},400)}
 </script>
 <style id="tam-tabuleiro">
-/* tabuleiro um pouco maior */
-@media(min-width:701px){html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(calc(100vw - 236px - 40px),calc(100dvh - 210px),900px)!important}}
+/* tabuleiro maior: barras de jogador compactas, sem rolagem, e multiplicador --bsz (Configurações > Tamanho do tabuleiro) */
+@media(min-width:701px){
+ html body:not(.pip):not(.gm):not(.esp) main{padding-top:6px!important;padding-bottom:8px!important}
+ html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:calc(min(calc(100vw - 236px - 40px),calc(100dvh - 160px),1000px) * var(--bsz,1))!important}
+ html body .stage .pl{padding:4px 2px}html body .stage .av{width:32px;height:32px}html body .stage .clk{padding:3px 10px;font-size:20px}}
 @media(min-width:1180px){html body:not(.pip):not(.gm):not(.esp) main{grid-template-columns:auto 430px!important}
- html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(calc(100vw - 236px - 40px - 430px - 20px),calc(100dvh - 135px),940px)!important}}
+ html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:calc(min(calc(100vw - 236px - 40px - 430px - 20px),calc(100dvh - 100px),1100px) * var(--bsz,1))!important}}
 @media(max-width:700px){html body:not(.pip):not(.gm):not(.esp) main{padding:4px 2px 24px!important}
- html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(100%,calc(100dvh - 170px))!important}}
+ html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(100%,calc(100dvh - 170px))!important}#bxTam{display:none}}
 /* peças de qualquer proporção cabem no quadradinho; as 3D passam da casa para cima */
 img[draggable=false]{object-fit:contain;object-position:center bottom}
 #board.p3d{overflow:visible;margin-top:28px}#board.p3d .pc img{position:absolute;left:0;bottom:0;width:100%;height:auto;max-width:none}
@@ -2484,13 +2487,17 @@ img[draggable=false]{object-fit:contain;object-position:center bottom}
 .tbg .tb i{display:block;width:100%;aspect-ratio:1;border-radius:6px;background-size:100% 100%;background-repeat:no-repeat}
 </style>
 <script>
-/* Configurações: escolha do tabuleiro (4 temas de cor + 37 fundos) e lista de peças rolável */
+/* Configurações: tamanho do tabuleiro, escolha do tabuleiro (4 temas de cor + 37 fundos) e lista de peças rolável */
+const bszAplicar=v=>document.documentElement.style.setProperty('--bsz',v/100);bszAplicar(+localStorage.getItem('pc.bsz')||100);
 {const s2=settings;settings=function(){s2();
  const swatch=(l,d)=>`background:conic-gradient(${d} 25%,${l} 0 50%,${d} 0 75%,${l} 0) 0 0/50% 50%`;
  const base=[['green','Verde e creme','#eeeed2','#769656'],['wood','Madeira','#ecd3a6','#a9744f'],['blue','Azul','#dee3e6','#8ca2ad'],['graphite','Grafite','#d6d9de','#6b7280']];
  const itens=[...base.map(([id,n,l,d])=>[id,n,swatch(l,d)]),...NOVOS_TAB.map(([id,n,e,l,d])=>['b_'+id,n,`background-image:url(boards/${e==='webp'?'thumbs/':''}${id}.${e})`])];
  const bx=q('.pw .bx');if(!bx)return;
- bx.insertAdjacentHTML('afterend',`<div class="bx" id="bxTab"><h3>Tabuleiro</h3><div class="tbg">${itens.map(([v,n,s])=>`<button class="tb ${cfg.bt===v?'on':''}" data-tb2="${v}" title="${n}"><i style="${s}"></i>${n}</button>`).join('')}</div></div>`);
+ const tam=+localStorage.getItem('pc.bsz')||100;
+ bx.insertAdjacentHTML('afterend',`<div class="bx" id="bxTam"><h3>Tamanho do tabuleiro</h3><input type="range" id="bszR" min="80" max="140" step="5" value="${tam}" style="width:100%" aria-label="Tamanho do tabuleiro"><div class="row"><b id="bszV">${tam}%</b><button id="bszO">Padrão (100%)</button></div><small class="mut">Vale no computador. 100% usa toda a altura da janela; acima disso a página rola.</small></div><div class="bx" id="bxTab"><h3>Tabuleiro</h3><div class="tbg">${itens.map(([v,n,s])=>`<button class="tb ${cfg.bt===v?'on':''}" data-tb2="${v}" title="${n}"><i style="${s}"></i>${n}</button>`).join('')}</div></div>`);
+ $('bszR').oninput=e=>{const v=+e.target.value;localStorage.setItem('pc.bsz',v);bszAplicar(v);$('bszV').textContent=v+'%'};
+ $('bszO').onclick=()=>{localStorage.removeItem('pc.bsz');bszAplicar(100);$('bszR').value=100;$('bszV').textContent='100%'};
  qa('[data-tb2]',b=>b.onclick=()=>{cfg.bt=b.dataset.tb2;saveCfg();applyCfg();drawPieces(S);qa('[data-tb2]',x=>x.classList.toggle('on',x===b))});
  const pg_=q('.tg[data-n="ps"]');if(pg_)Object.assign(pg_.style,{maxHeight:'300px',overflow:'auto'})}}
 </script>
