@@ -100,7 +100,7 @@ body[data-hints=off] .dot,body[data-hints=off] .ring{display:none}
 body[data-coords=off] #co{display:none}
 .pc{position:absolute;left:0;top:0;width:12.5%;height:12.5%;display:grid;place-items:center;line-height:1;cursor:grab;transition:transform .18s cubic-bezier(.3,.7,.3,1);will-change:transform}
 body[data-anim=off] .pc{transition:none}
-.pc.drag{transition:none;z-index:9;cursor:grabbing;filter:drop-shadow(0 1cqw 1.2cqw #0008)}
+.pc.drag{transition:none;z-index:9;cursor:grabbing}
 .pc.cap{pointer-events:none;animation:out .22s forwards}
 @keyframes out{to{opacity:0;scale:.4}}
 .pc.fall{rotate:90deg;opacity:.75;transition:rotate .5s,opacity .5s}
@@ -560,7 +560,7 @@ board.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(marks.length)
  const p=S.b[q];if(p&&colorOf(p)===S.turn){const was=sel===q;select(q);drag={q,sx:e.clientX,sy:e.clientY,moved:false,was};board.setPointerCapture(e.pointerId)}else deselect()});
 board.addEventListener('pointermove',e=>{if(!drag)return;if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5)return;
  drag.moved=true;const el=drag.el||els[drag.q],R=board.getBoundingClientRect(),s=R.width/8;el.classList.add('drag');el.style.transform=`translate(${e.clientX-R.left-s/2}px,${e.clientY-R.top-s/2}px)`});
-board.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;const el=d.el||els[d.q];if(!el)return;el.classList.remove('drag');
+board.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;const el=d.el||els[d.q];if(!el)return;el.classList.remove('drag');el.classList.add('snap');setTimeout(()=>el.classList.remove('snap'),80);
  if(d.pre)return preUp(d,e,el);
  if(d.moved){const ms=lg.filter(x=>x.f===d.q&&x.t===sqAt(e));if(ms.length)attempt(ms);else{const t=sqAt(e);if(t>=0&&t!==d.q)snd('illegal');place(el,d.q)}}else if(d.was)deselect()});
 board.addEventListener('pointercancel',()=>{if(drag){const el=els[drag.q];if(el){el.classList.remove('drag');place(el,drag.q)}drag=null}});
@@ -2225,7 +2225,7 @@ drawClk=function(){clock0();if(!vs||!vs.online)return;
 }
 </script>
 <style>
-.pc{transition:transform .08s ease-out}.pc.drag{transition:none}
+.pc{transition:transform .05s linear}.pc.drag{transition:none;filter:none!important}.pc.snap{transition:none!important}
 .mate{position:absolute;width:12.5%;height:12.5%;pointer-events:none;z-index:6}
 .mate.da{background:#81b64c80}.mate.perdeu{background:#d33b2e99}.mate.venceu{background:#81b64c66}
 .mate b{position:absolute;right:-12%;top:-12%;display:flex;align-items:center;gap:4px;padding:0 1cqw;height:5cqw;min-width:5cqw;justify-content:center;border-radius:3cqw;background:#fff;color:#d32f2f;font:800 2.8cqw var(--sans,sans-serif);white-space:nowrap;box-shadow:0 2px 6px #0007;z-index:12;animation:some .35s cubic-bezier(.2,1.6,.4,1) both,vira .3s 1.8s forwards}
