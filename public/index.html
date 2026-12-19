@@ -963,8 +963,9 @@ const okc=()=>window.mirror?window.mirrorOk!==false:(!vs||!vs.online||!!(window.
 async function hint(auto){if(over||rv||(vs&&S.turn===vs.color)||!okc()){if(!auto)toast('A dica vale na sua vez, em partida com bot ou amigos.');return}
  if(rk&&!cheat()){toast('Na competitiva não há dicas.');return}
  const s=S;help=true;if(cheat())penal(.65);try{Eng.stop(); // cancela a busca antiga
-  const r0=await evalPos(s,14);if(r0&&S===s&&!over&&!ghost())drawArrow(r0.best); // seta rápida primeiro
-  const r=await evalPos(s,PREC);if(r&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}}
+  /* busca profunda (precisão do Staff): a seta vai refinando e termina no melhor lance; anti-repetição troca por lance igualmente bom */
+  const r=await melhorLance(s,codeKey(),{live:u=>{if(!ghost()&&S===s&&!over)drawArrow(u)}});
+  if(r&&r.best&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}}
 $('bHint').onclick=()=>hint();
 $('code').onchange=()=>{const v2=$('code').value.trim().toLowerCase();if(v2==='premove2'||v2==='immortal2'){window.abrirEspelho&&abrirEspelho(v2);return}if(cheat()){if(!okc())return toast('Nesta partida online os códigos só valem entre amigos.','err');toast(vs&&!vs.online?'Modo dev ativo: o Elo conta normalmente.':'Código ativo.');hint(true)}else if($('code').value)toast('Código inválido.','err')};
 const mv0=doMove;doMove=function(m){drawArrow(null);mv0(m);if(!replay&&cheat())hint(true)};
@@ -1032,7 +1033,7 @@ function entregar(){if(!ultimo||!secreto||!minhaVez()||ultimo.s!==S)return;const
  if(t==='k'&&Math.abs('abcdefgh'.indexOf(u[0])-'abcdefgh'.indexOf(u[2]))===2)return falar(u[2]==='g'?'Roque pequeno':'Roque grande');
  falar(`${PECA[t]} do ${casa(u.slice(0,2))} pro ${casa(u.slice(2,4))}${u[4]?', promova a '+PECA[u[4]]:''}`)}
 async function soprar(){if(!secreto||!minhaVez())return;const s=S,n=++pedido;help=true;penal(.5);
- try{const r=await evalPos(s,14);if(r&&r.best&&S===s&&n===pedido){ultimo={s,u:r.best};entregar()}}catch(e){toast(ENG_ERR,'err')}}
+ try{const r=await melhorLance(s,secreto);if(r&&r.best&&S===s&&n===pedido){ultimo={s,u:r.best};entregar()}}catch(e){toast(ENG_ERR,'err')}}
 const troca0=$('code').onchange;
 $('code').onchange=()=>{const c=$('code').value.trim().toLowerCase();
  if(c==='repete'){$('code').value='';$('code').blur();lento=true;entregar();lento=false;return}
@@ -1571,7 +1572,7 @@ async function trioFim(host,d0){const id=g&&g.id;leave();trioClose();
  try{await F.setDoc(ref('trios',nid),{host:me(),members:[me(),...d0.members.filter(x=>x!==me())],names:d0.names,tc:d0.tc,solo2x:!!d0.solo2x,status:'lobby',joined:[me()],sideW:[],sideB:[],declined:[],moves:[],clk:{w:0,b:0},draw:'',winner:'',reason:'',createdAt:F.serverTimestamp()});trioEnter(nid)}catch(e){falha('revanche',e)}}
 window.Trio={abrir:trioAbrir};
 
-async function treino(oculto,manual){if(S.turn!==g.color){if(manual)toast('Peça a dica na sua vez.');return}const s=S,r=await evalPos(s,12).catch(()=>null);if(!r||S!==s||!live())return;if(oculto){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}
+async function treino(oculto,manual){if(S.turn!==g.color){if(manual)toast('Peça a dica na sua vez.');return}const s=S,r=await melhorLance(s,ghost()?'fantasma':codeKey()).catch(()=>null);if(!r||S!==s||!live())return;if(oculto){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}
 
 /* layout para celular */
 const cssM=document.createElement('style');cssM.textContent=`
@@ -1951,7 +1952,7 @@ setInterval(()=>{if(logado()&&!document.hidden)pull()},60000);              // t
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&logado())pull()});
 })();
 </script>
-<script>import('./js/cloud.js').then(()=>{if(window.Cloud)Cloud.onChange(()=>{syncAccount();syncGate()});syncGate()}).catch(e=>{console.warn('Firebase indisponível:',e);gateFail=true;syncGate()})</script>
+<script>try{syncGate()}catch(e){}setTimeout(function(){try{var C=cl();if(!(C&&C.ready)){gateFail=true;syncGate()}}catch(e){}},12000);import('./js/cloud.js').then(()=>{if(window.Cloud)Cloud.onChange(()=>{syncAccount();syncGate()});syncGate()}).catch(e=>{console.warn('Firebase indisponível:',e);gateFail=true;syncGate()})</script>
 <button id="preChip" hidden>Cancelar pré-lances (<b>0</b>)</button>
 <script>
 {const rh=renderHL;renderHL=function(){rh();syncPre()};$('preChip').onclick=()=>cancelPre();
@@ -2451,21 +2452,136 @@ function endModal(text,kind,winner,lost){
  #gv .tools{grid-template-columns:repeat(4,1fr)}#moves{min-height:200px}}
 @media(min-width:1700px){main{grid-template-columns:auto minmax(500px,600px)}}</style>
 <script>
-/* código "premove": faz o mesmo que "immortal" (seta verde do melhor lance) e desenha setas azuis com os melhores pré-lances */
+/* ===== MOTOR DOS CÓDIGOS + ABA STAFF =====
+   - todos os códigos buscam o melhor lance (★) com busca profunda (profundidade 26, até 6 s, limitada pelo seu relógio)
+   - anti-repetição: se o melhor lance levaria à repetição, troca por outro lance igualmente bom (só dentro de uma margem mínima de avaliação)
+   - aba Staff (só administradores da coleção "admins" do Firestore): precisão e anti-repetição de cada código */
+const STAFF_DEF=[
+ ['Códigos principais',[['immortal','Immortal','Seta verde com o melhor lance, a cada jogada.'],['premove','Premove','Igual ao Immortal, mais as setas azuis dos melhores pré-lances.'],['fantasma','Fantasma','O melhor lance vai para o celular, sem seta no tabuleiro.'],['dica','Dica (botão)','Botão Dica da partida.']]],
+ ['Espelho (outra aba)',[['premove2','Premove 2','Espelho com a seta verde e as setas azuis do Premove.'],['immortal2','Immortal 2','Espelho com a seta verde do Immortal.']]],
+ ['Códigos secretos',[['sussurro','Sussurro','Fala o lance.'],['pulso','Pulso','Vibra o lance.'],['aba','Aba','Mostra o lance no título da aba.'],['console','Console','Mostra o lance no console (F12).'],['janela','Janela','Mostra o lance numa janelinha.'],['icone','Ícone','Ícone da aba alterna saída e chegada.'],['radar','Radar','Mini mapa 8x8 no canto.'],['ping','Ping','Lance disfarçado de ping.'],['peca','Peça','Diz só qual peça mover.'],['enigma','Enigma','Charada sobre o lance.'],['termometro','Termômetro','Quente ou frio.']]]];
+const STAFF_KEYS=STAFF_DEF.flatMap(g=>g[1].map(x=>x[0])),STAFF_LS='pc.staff.v1';
+let staffStore={},staffVer=false,sfT=0;
+try{staffStore=JSON.parse(localStorage.getItem(STAFF_LS))||{}}catch(e){staffStore={}}
+const meUid=()=>{const C=window.Cloud;return C&&C.user?C.user.uid:''};
+const staffCache=()=>{try{return localStorage.getItem('pc.staffUid')||''}catch(e){return''}};
+const staffOn=()=>staffVer||(!!meUid()&&staffCache()===meUid()); // quem não é Staff usa sempre o padrão (100%, anti-repetição ligada)
+const staffCfg=k=>{const o=staffOn()?(staffStore[k]||{}):{};return{p:o.p==null?100:Math.max(10,Math.min(100,Math.round(+o.p)||100)),anti:o.anti!==false}};
+/* orçamento de busca: 100% = profundidade 26 e até 6 s; o relógio da partida limita o tempo */
+const BUD=(p,frac=1,clkMs=null,dd=0)=>{const f=p/100,depth=Math.max(8,Math.round(10+16*f)-dd);let ms=Math.round((500+5500*f)*frac);if(clkMs!=null)ms=Math.min(ms,Math.max(350,Math.round(clkMs/22)));return{depth,ms,go:`depth ${depth} movetime ${ms}`}};
+const lossWP=(ref,x,sg)=>sg>0?wp(ref)-wp(x):wp(x)-wp(ref);
+/* escolhe o lance de uma posição. run(fen,go,multipv) devolve as linhas do motor; alive() diz se a posição ainda vale */
+async function escolher(s,cod,run,alive,clkMs,o={}){
+ const c=staffCfg(cod),L=legal(s);if(!L.length)return null;
+ if(L.length===1)return{best:uciOf(L[0]),forced:1};
+ const sg=s.turn==='w'?1:-1,fen=toFEN(s),frac=o.frac||1,b=BUD(c.p,frac,clkMs);
+ const mk=ls=>(ls||[]).filter(Boolean).map(l=>({u:l.pv[0],w:val(l,sg),d:l.d})).filter(x=>L.some(m=>uciOf(m)===x.u));
+ if(!alive())return null;
+ const cand=mk(await run(fen,b.go,c.p<100?3:1,o.cb));if(!cand.length||!alive())return null;
+ let pick=cand[0],desvio=0;
+ /* abaixo de 100% o código pode, de propósito, escolher uma das outras boas linhas (margem pequena) */
+ if(c.p<100&&cand.length>1&&Math.random()<(100-c.p)/100*.6){const tol=1+(100-c.p)*.1,ok=cand.slice(1).filter(x=>lossWP(cand[0].w,x.w,sg)<=tol);if(ok.length)pick=ok[Math.random()*ok.length|0]}
+ if(c.anti){
+  const cnt=u=>{const m=L.find(x=>uciOf(x)===u);return m?(seen[key(apply(s,m))]||0):0},curN=seen[key(s)]||1,rep=u=>{const r=cnt(u);return r>=1&&(curN>=2||r>=2)};
+  if(rep(pick.u)){ // repetiria: procura outro lance da mesma qualidade
+   let pool=cand;
+   if(pool.length<5&&alive()){const b2=BUD(c.p,frac*.7,clkMs,2),more=mk(await run(fen,b2.go,6));if(!alive())return null;if(more.length)pool=more}
+   const ref=pool[0].w,mate=Math.abs(ref)>=9000;
+   for(const tol of[.5,1.5,3,6]){ // .5 ainda é ★ (Melhor); depois Excelente, Bom
+    const ok=pool.filter(x=>!rep(x.u)&&lossWP(ref,x.w,sg)<=tol&&(!mate||(Math.abs(x.w)>=9000&&Math.sign(x.w)===Math.sign(ref))));
+    if(ok.length){pick=ok[0];desvio=1;break}}}}
+ return{best:pick.u,w:pick.w,desvio}}
+window.escolher=escolher;
+const engQ=fn=>{const p=chain.then(fn).catch(()=>null);chain=p;return p}; // mesma fila do feedback de lances: nada se cancela
+const runMain=(fen,go,mpv,cb)=>engQ(async()=>{await Eng.init();if(Eng.w&&!Eng.w.__hs){Eng.w.__hs=1;Eng.w.postMessage('setoption name Hash value '+(APARELHO_FRACO?32:96))}return Eng.go(fen,go,mpv,cb)});
+window.melhorLance=async function(s,cod,o={}){
+ if(window.getVar&&getVar()){const r=await evalPos(s,PREC);return r&&r.best?{best:r.best,w:r.w}:null} // variantes mantêm o comportamento anterior
+ const alive=()=>S===s&&!over;
+ return escolher(s,cod,(fen,go,mpv)=>runMain(fen,go,mpv,mpv<=3&&o.live?ls=>{const l=ls[0];if(l&&l.d>=18&&alive())o.live(l.pv[0])}:null),alive,tcSec?clk[s.turn]:null)};
+window.codeKey=()=>{const v=(($('code')||{}).value||'').trim().toLowerCase();
+ const k=v==='fantasma'?'fantasma':(v==='immortal'||v==='premove')?v:(typeof secreto==='string'&&secreto&&STAFF_KEYS.includes(secreto))?secreto:'dica';
+ return window.mirror&&(k==='immortal'||k==='premove')?k+'2':k};
+/* ---------- aba Staff ---------- */
+document.querySelector('svg symbol').parentNode.insertAdjacentHTML('beforeend','<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>');
+const nbStaff=document.createElement('button');nbStaff.id='bStaff';nbStaff.hidden=true;nbStaff.innerHTML='<svg class="i"><use href="#i-shield"/></svg><span>Staff</span>';$('bSet').after(nbStaff);
+const sfInfo=p=>{const b=BUD(p);return`Profundidade ${b.depth} · até ${(b.ms/1000).toFixed(1).replace('.',',')} s${p<100?' · pode errar de propósito':' · sempre o melhor lance'}`};
+async function staffCloud(salvar){try{if(!await PC.fire())return;const{F,db}=PC.fb(),r=F.doc(db,'users',meUid(),'assist','precisao');
+ if(salvar)await F.setDoc(r,{cfg:staffStore,at:F.serverTimestamp()},{merge:true});
+ else{const d=await F.getDoc(r);if(d.exists()&&!Object.keys(staffStore).length&&d.data().cfg){staffStore=d.data().cfg;try{localStorage.setItem(STAFF_LS,JSON.stringify(staffStore))}catch(e){}}}}catch(e){}}
+const staffSave=()=>{try{localStorage.setItem(STAFF_LS,JSON.stringify(staffStore))}catch(e){}clearTimeout(sfT);sfT=setTimeout(()=>staffCloud(true),700);const e=pg.querySelector('#sfSv');if(e)e.textContent='Salvo.'};
+function staffPage(){
+ if(!staffVer){toast('Acesso restrito à equipe (Staff).','err');return}
+ const row=(k,n,d)=>{const c=staffCfg(k);return`<div class="sf" data-k="${k}"><div class="sf-h"><b>${n}</b><code>${k}</code><small>${d}</small></div><div class="sf-c"><input type="range" min="10" max="100" step="5" value="${c.p}" aria-label="Precisão de ${n}"><output>${c.p}%</output></div><small class="sf-i">${sfInfo(c.p)}</small><div class="sf-f"><label class="sf-a"><input type="checkbox" ${c.anti?'checked':''}> Anti-repetição</label><button type="button" class="sf-r">Padrão</button></div></div>`};
+ page(`<div class="bx hero"><div><h1><svg class="i"><use href="#i-shield"/></svg> Staff</h1><p>Precisão de cada código. Em 100% o código usa busca profunda e sempre o melhor lance (★). Abaixo disso ele pode, de propósito, escolher outra boa linha.</p></div></div>
+ <div class="bx sf-top"><div class="sf-c"><span>Todos os códigos</span><input type="range" id="sfAll" min="10" max="100" step="5" value="100" aria-label="Precisão de todos os códigos"><output id="sfAllO">100%</output></div><div class="sf-f"><button class="pri" id="sfMax">Máxima em todos</button><button id="sfAnti">Anti-repetição em todos</button><button id="sfRst">Restaurar padrão</button></div><small class="mut" id="sfSv">Só administradores veem esta aba. As mudanças valem na hora, inclusive no espelho.</small></div>
+ ${STAFF_DEF.map(([g,l])=>`<div class="bx"><h3>${g}</h3>${l.map(x=>row(...x)).join('')}</div>`).join('')}`);
+ pg.dataset.v='staff';
+ const redraw=el=>{const k=el.dataset.k,c=staffCfg(k);el.querySelector('input[type=range]').value=c.p;el.querySelector('output').textContent=c.p+'%';el.querySelector('.sf-i').textContent=sfInfo(c.p);el.querySelector('.sf-a input').checked=c.anti};
+ const set=(k,v)=>{staffStore[k]={...(staffStore[k]||{}),...v}};
+ pg.querySelectorAll('.sf').forEach(el=>{const k=el.dataset.k;
+  el.querySelector('input[type=range]').oninput=e=>{set(k,{p:+e.target.value});redraw(el);staffSave()};
+  el.querySelector('.sf-a input').onchange=e=>{set(k,{anti:e.target.checked});staffSave()};
+  el.querySelector('.sf-r').onclick=()=>{delete staffStore[k];redraw(el);staffSave()}});
+ pg.querySelector('#sfAll').oninput=e=>{pg.querySelector('#sfAllO').textContent=e.target.value+'%';STAFF_KEYS.forEach(k=>set(k,{p:+e.target.value}));pg.querySelectorAll('.sf').forEach(redraw);staffSave()};
+ pg.querySelector('#sfMax').onclick=()=>{STAFF_KEYS.forEach(k=>set(k,{p:100}));pg.querySelector('#sfAll').value=100;pg.querySelector('#sfAllO').textContent='100%';pg.querySelectorAll('.sf').forEach(redraw);staffSave()};
+ pg.querySelector('#sfAnti').onclick=()=>{STAFF_KEYS.forEach(k=>set(k,{anti:true}));pg.querySelectorAll('.sf').forEach(redraw);staffSave()};
+ pg.querySelector('#sfRst').onclick=()=>{staffStore={};pg.querySelector('#sfAll').value=100;pg.querySelector('#sfAllO').textContent='100%';pg.querySelectorAll('.sf').forEach(redraw);staffSave()}}
+nbStaff.onclick=staffPage;
+/* verifica no Firestore se esta conta está em admins/{uid}; só então a aba aparece */
+{let ult=null;const checa=async()=>{const u=meUid(),C=window.Cloud;
+ if(!u||!C||!C.profile){if(ult!==''){ult='';staffVer=false;nbStaff.hidden=true}return}
+ if(ult===u)return;
+ try{if(!await PC.fire())return;const{F,ref}=PC.fb();staffVer=(await F.getDoc(ref('admins',u))).exists();ult=u;
+  try{if(staffVer)localStorage.setItem('pc.staffUid',u);else if(staffCache()===u)localStorage.removeItem('pc.staffUid')}catch(e){}
+  nbStaff.hidden=!staffVer;if(staffVer)staffCloud(false)}catch(e){/* tenta de novo no próximo ciclo */}};
+ setInterval(checa,2500);setTimeout(checa,800)}
+</script>
+<style>
+#bStaff[hidden]{display:none!important}
+.sf{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) auto;gap:6px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.sf:first-of-type{border-top:0}
+.sf-h{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}.sf-h b{font-size:15px}.sf-h code{font-size:11px;color:var(--mut);background:var(--raise,#2b2926);padding:1px 6px;border-radius:5px}.sf-h small{flex-basis:100%;color:var(--mut)}
+.sf-c{display:flex;align-items:center;gap:10px}.sf-c input[type=range]{flex:1;min-width:0}.sf-c output{min-width:44px;text-align:right;font-weight:800;color:var(--acc)}
+.sf-i{grid-column:2;color:var(--mut);margin-top:-2px}
+.sf-f{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sf-a{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.sf-top{display:grid;gap:10px}.sf-top .sf-c span{font-weight:700;white-space:nowrap}
+@media(max-width:700px){.sf{grid-template-columns:1fr}.sf-i{grid-column:1}#side nav{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+</style>
+<script>
+/* código "premove": faz o mesmo que "immortal" (seta verde do melhor lance) e desenha setas azuis com os melhores pré-lances.
+   Agora: primeiro um palpite rápido (como antes); depois cada resposta é refeita com busca profunda, na precisão configurada no Staff, com anti-repetição. */
 {const code=()=>($('code')?$('code').value.trim().toLowerCase():''),NS='http://www.w3.org/2000/svg';
 let wk=null,wkP=null,cur=null,sig='',job=0;
-const worker=()=>wkP||(wkP=new Promise(res=>{let i=0;const nx=()=>{if(i>=ENG_URLS.length){wkP=null;return res(null)}let x;try{x=new Worker(ENG_URLS[i++])}catch(e){return nx()}
- const t=setTimeout(()=>{x.terminate();nx()},20000);x.onerror=()=>{clearTimeout(t);nx()};x.onmessage=e=>{if(String(e.data)==='readyok'){clearTimeout(t);x.onmessage=null;wk=x;res(x)}};x.postMessage('uci');x.postMessage('isready')};nx()}));
-async function pmGo(fen,depth,mpv){const x=await worker();if(!x)return[];if(cur){x.postMessage('stop');await cur}
+const worker=()=>wkP||(wkP=new Promise(res=>{const U=typeof BOT_URLS!=='undefined'?BOT_URLS:ENG_URLS,TO=(typeof Eng!=='undefined'&&Eng.tmo)||20000;let i=0;
+ const nx=()=>{if(i>=U.length){wkP=null;return res(null)}let x;try{x=new Worker(U[i++])}catch(e){return nx()}
+  const t=setTimeout(()=>{x.terminate();nx()},TO);x.onerror=()=>{clearTimeout(t);nx()};
+  x.onmessage=e=>{if(String(e.data)==='readyok'){clearTimeout(t);x.onmessage=null;x.postMessage('setoption name Hash value '+(typeof APARELHO_FRACO!=='undefined'&&APARELHO_FRACO?32:64));wk=x;res(x)}};x.postMessage('uci');x.postMessage('isready')};nx()}));
+/* devolve as linhas [{d,k,v,pv}] como o Eng.go; go = argumentos do comando "go" */
+async function pmGo(fen,go,mpv){const x=await worker();if(!x)return[];if(cur){x.postMessage('stop');await cur}
  let done;cur=new Promise(r=>done=r);const L=[];
- const out=new Promise(r=>{x.onmessage=e=>{const l=String(e.data);if(l.startsWith('info')&&l.includes(' pv ')){const mp=l.match(/ multipv (\d+)/);L[(mp?+mp[1]:1)-1]=l.split(' pv ')[1].trim().split(' ')}else if(l.startsWith('bestmove')){x.onmessage=null;r(L.filter(Boolean))}}});
- x.postMessage('setoption name MultiPV value '+mpv);x.postMessage('position fen '+fen);x.postMessage('go depth '+depth);const R=await out;done();cur=null;return R}
+ const out=new Promise(r=>{x.onmessage=e=>{const l=String(e.data);if(l.startsWith('info')&&l.includes(' pv ')){const sc=l.match(/score (cp|mate) (-?\d+)/);if(!sc)return;const mp=l.match(/ multipv (\d+)/),d=l.match(/ depth (\d+)/);
+  L[(mp?+mp[1]:1)-1]={d:+d[1],k:sc[1],v:+sc[2],pv:l.split(' pv ')[1].trim().split(' ')}}else if(l.startsWith('bestmove')){x.onmessage=null;r(L.filter(Boolean))}}});
+ x.postMessage('setoption name MultiPV value '+mpv);x.postMessage('position fen '+fen);x.postMessage('go '+go);const R=await out;done();cur=null;return R}
 const layer=()=>{let a=$('ar2');if(!a){a=document.createElementNS(NS,'svg');a.id='ar2';a.setAttribute('viewBox','0 0 8 8');$('ar').after(a)}return a};
 const draw=list=>{const q=x=>{const{r,c}=disp((8-+x[1])*8+'abcdefgh'.indexOf(x[0]));return[c+.5,r+.5]};
  layer().innerHTML=list.map((u,k)=>`<g fill="#3b8eea" stroke="#3b8eea" opacity="${[.85,.6,.42][k]}">${arrowSvg(q(u.slice(0,2)),q(u.slice(2,4)),.15,.3,.2)}</g>`).join('')};
+async function setas(my){const s0=S,cod=window.mirror?'premove2':'premove',c=staffCfg(cod),alive=()=>my===job&&S===s0&&!over,
+  meCol=vs.color==='w'?'b':'w',clkMe=tcSec?clk[meCol]:null,Lm=legal(s0);
+ try{
+  /* 1) lances prováveis do adversário (3 melhores) e palpite rápido da sua resposta, como antes */
+  const q1=BUD(c.p,.35,clkMe),L1=await pmGo(toFEN(s0),`depth ${Math.max(14,q1.depth-6)} movetime ${q1.ms}`,3);if(!alive())return;
+  const bots=[],quick=[];
+  for(const l of L1){const u=l.pv[0],m=Lm.find(x=>uciOf(x)===u);if(!m||bots.some(z=>z.u===u))continue;bots.push({u,m});
+   if(l.pv.length>1&&!quick.includes(l.pv[1]))quick.push(l.pv[1])}
+  draw(quick.slice(0,3));
+  /* 2) refaz cada resposta com busca profunda (e anti-repetição), até o adversário jogar */
+  const out=[];
+  for(const{m}of bots.slice(0,3)){if(!alive())return;const s2=apply(s0,m);if(!legal(s2).length)continue;
+   const r=await escolher(s2,cod,(fen,go,mpv)=>pmGo(fen,go,mpv),alive,clkMe,{frac:.45});
+   if(!alive())return;if(r&&r.best&&!out.includes(r.best)){out.push(r.best);draw(out.concat(quick.filter(u=>!out.includes(u))).slice(0,3))}}
+ }catch(e){}}
 setInterval(()=>{const on=code()==='premove'&&vs&&!over&&!rv&&!(typeof replay!=='undefined'&&replay)&&S&&S.turn===vs.color&&(!vs.online||!!(window.codesOk&&codesOk())),k=on?[gid,hist.length,flip,S.turn].join():'';
- if(k===sig)return;sig=k;if($('ar2'))$('ar2').innerHTML='';const my=++job;if(!on)return;
- pmGo(toFEN(S),16,3).then(L=>{if(my!==job||!L)return;const o=[];for(const pv of L){if(pv.length>1&&legal(S).some(m=>uciOf(m)===pv[0])&&!o.includes(pv[1]))o.push(pv[1])}draw(o.slice(0,3))}).catch(()=>{})},400)}
+ if(k===sig)return;sig=k;if($('ar2'))$('ar2').innerHTML='';const my=++job;if(!on)return;setas(my)},400)}
 </script>
 <style id="tam-tabuleiro">
 /* tabuleiro maior: barras de jogador compactas, sempre com os dois nomes visíveis (limite de altura fixo: 100dvh - 160px, vale também com --bsz), e multiplicador --bsz (Configurações > Tamanho do tabuleiro) */
@@ -2502,6 +2618,12 @@ const bszAplicar=v=>document.documentElement.style.setProperty('--bsz',v/100);bs
  $('bszO').onclick=()=>{localStorage.removeItem('pc.bsz');bszAplicar(100);$('bszR').value=100;$('bszV').textContent='100%'};
  qa('[data-tb2]',b=>b.onclick=()=>{cfg.bt=b.dataset.tb2;saveCfg();applyCfg();drawPieces(S);qa('[data-tb2]',x=>x.classList.toggle('on',x===b))});
  const pg_=q('.tg[data-n="ps"]');if(pg_)Object.assign(pg_.style,{maxHeight:'300px',overflow:'auto'})}}
+</script>
+<script id="snap8">
+/* largura do tabuleiro sempre múltipla de 8px: cada casa fica com número inteiro de pixels (sem frestas/casas distorcidas) */
+(function(){var st=document.querySelector('.stage'),b=document.getElementById('board');if(!st||!b)return;var busy=0;
+function snap(){if(busy)return;busy=1;b.style.width='';b.style.flex='';var w=b.getBoundingClientRect().width,n=Math.floor(w/8)*8;if(n>=64&&Math.abs(n-w)>.01){b.style.flex='none';b.style.width=n+'px'}busy=0}
+new ResizeObserver(snap).observe(st);window.addEventListener('resize',snap);snap()})();
 </script>
 </body>
 </html>
