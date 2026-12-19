@@ -940,7 +940,7 @@ function mode(ranked){const d=load();let tc='600+0';
  $('mOk').onclick=closeModal;
  $('mGo').onclick=()=>{const e=Math.max(100,Math.min(3200,Math.round(+$('mE').value)||400)),c=Math.random()<.5?'w':'b',t=$('tc');
   if(![...t.options].some(o=>o.value===tc))t.add(new Option(lb(tc),tc));t.value=tc;t.disabled=ranked;rk=ranked;closeModal();vs={elo:e,color:c==='w'?'b':'w'};flip=c==='b';newGame()}}
-document.addEventListener('click',e=>{if(e.target.closest('#bGo,#bPP,#cFriend,#bMenu')){rk=false;$('tc').disabled=false}},true);
+document.addEventListener('click',e=>{if(e.target.closest('#bGo,#bPP,#cFriend')){rk=false;$('tc').disabled=false}},true);
 function sub(id,items){const p=$(id),box=document.createElement('div');box.className='sub';
  items.forEach(([n,f])=>{const b=document.createElement('button');b.textContent=n;b.onclick=f;box.appendChild(b)});p.after(box);p.addEventListener('click',()=>box.classList.toggle('open'))}
 sub('bPlay',[['Sem classificação',()=>mode(false)],['Competitiva',()=>mode(true)],['Ranking',()=>showRank()],['Contra o Stockfish (livre)',()=>$('bBot').click()],['Com um amigo',()=>$('cFriend').click()]]);
@@ -1885,7 +1885,7 @@ function desistir(){if(over)return;$('bRes').onclick();closeModal();clear()}
 function confirmar(ok){modal(`<h2>Sair da partida?</h2><p>Sair conta como <b>desistência</b>${rk?' e você <b>perde pontos</b> de Elo':' e a partida é registrada como derrota'}. Se você só atualizar a página, a partida continua salva.</p><div class="ctl"><button id="mNo">Continuar jogando</button><button id="mYes" class="pri">Sair e desistir</button></div>`);
  $('mNo').onclick=closeModal;$('mYes').onclick=()=>{closeModal();desistir();ok()}}
 /* botão Menu (e Jogar do menu lateral): sai da partida como desistência, com confirmação */
-const base=$('bMenu').onclick,irMenu=e=>{const c=window.confirm;window.confirm=()=>true;try{base.call($('bMenu'),e)}finally{window.confirm=c}};
+const base=$('bMenu').onclick,irMenu=e=>{const c=window.confirm;window.confirm=()=>true;try{base.call($('bMenu'),e)}finally{window.confirm=c}rk=false;$('tc').disabled=false};
 $('bMenu').onclick=function(e){if(!bypass&&valioso())return confirmar(()=>{bypass=true;try{irMenu(e)}finally{bypass=false}});clear();irMenu(e)};
 /* iniciar outra partida no meio de uma valendo = desistência também */
 window.addEventListener('click',e=>{if(bypass)return;const b=e.target.closest('#cFriend,#cBots,#bBot,#bNew,#cOn');if(!b||!valioso())return;
