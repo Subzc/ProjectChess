@@ -902,7 +902,7 @@ Promise.all(Object.keys(PS).map(k=>chk(k).then(ok=>avail[k]=ok))).then(()=>{
 let rk=false,help=false,replay=false;
 const uid=()=>cl()&&Cloud.user?Cloud.user.uid:'anon';
 const load=()=>{try{return JSON.parse(localStorage.getItem('pc.'+uid()))||{h:[],r:{}}}catch(e){return{h:[],r:{}}}};
-const store=d=>{try{localStorage.setItem('pc.'+uid(),JSON.stringify(d))}catch(e){toast('O navegador não deixou salvar o histórico.','err')}};
+const store=d=>{try{localStorage.setItem('pc.'+uid(),JSON.stringify(d));window.syncPush&&syncPush()}catch(e){toast('O navegador não deixou salvar o histórico.','err')}};
 const catOf=(b,i)=>!b?'unlimited':b+40*i<180?'bullet':b+40*i<600?'blitz':b+40*i<1800?'rapid':'classical';
 const rating=(d,c)=>d.r[c]??400;
 recordGame=function(text,kind,winner){if(replay||!hist.length)return;
@@ -1797,6 +1797,35 @@ window.abrirCampeonatos=open_;
 addEventListener('pagehide',()=>{unsub&&unsub()});
 })();
 
+</script>
+<script>
+/* ProjectChess: sincronização da conta entre aparelhos (Elo e histórico ficam na nuvem: users/{uid}/sync/data) */
+(()=>{
+let F,db,synced=null,pulling=false,pushT=0;
+const C=()=>window.Cloud,logado=()=>C()&&C().user&&C().profile;
+async function fdb(){if(db)return true;if(!logado())return false;
+ const url=performance.getEntriesByType('resource').map(e=>e.name).find(n=>/gstatic\.com\/firebasejs\/.+\/firebase-app\.js/.test(n));if(!url)return false;
+ const A=await import(url);F=await import(url.replace('firebase-app','firebase-firestore'));db=F.getFirestore(A.getApps()[0]);return true}
+const lastAt=(d,c)=>{const x=(d.h||[]).find(g=>g.category===c&&g.delta!=null);return x?x.at:0};
+function mergeData(a,b){const m={...b,...a,h:[],r:{}},seen=new Set();
+ for(const g of[...(a.h||[]),...(b.h||[])]){const k=g.at+'|'+(g.moves||[]).length;if(!seen.has(k)){seen.add(k);m.h.push(g)}}
+ m.h.sort((x,y)=>y.at-x.at);m.h=m.h.slice(0,200);
+ for(const c of new Set([...Object.keys(a.r||{}),...Object.keys(b.r||{})])){const ra=(a.r||{})[c],rb=(b.r||{})[c],ta=lastAt(a,c),tb=lastAt(b,c);
+  m.r[c]=ra==null?rb:rb==null?ra:ta!==tb?(ta>tb?ra:rb):Math.max(ra,rb)}
+ return m}
+window.mergeSync=mergeData;
+async function pull(){if(pulling||!logado())return;pulling=true;try{if(!await fdb())return;const id=C().user.uid,s=await F.getDoc(F.doc(db,'users',id,'sync','data'));
+ const loc=load();let m=loc;if(s.exists()){try{m=mergeData(loc,JSON.parse(s.data().d||'{}'))}catch(e){}}
+ synced=id;const antes=JSON.stringify(loc),depois=JSON.stringify(m);
+ if(antes!==depois){store(m);toast('Conta sincronizada: Elo e histórico atualizados.')}else if(!s.exists())push(true)}
+ catch(e){console.warn('sync (leitura):',e.code||e.message)}finally{pulling=false}}
+function push(agora){clearTimeout(pushT);pushT=setTimeout(async()=>{try{if(!await fdb())return;if(synced!==C().user.uid)await pull();if(synced!==C().user.uid)return;
+ await F.setDoc(F.doc(db,'users',C().user.uid,'sync','data'),{d:JSON.stringify(load()),at:Date.now()})}catch(e){console.warn('sync (envio):',e.code||e.message)}},agora?0:1500)}
+window.syncPush=()=>push(false);
+setInterval(()=>{if(logado()&&synced!==C().user.uid)pull()},3000);          // ao entrar na conta
+setInterval(()=>{if(logado()&&!document.hidden)pull()},60000);              // traz o que foi jogado no outro aparelho
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&logado())pull()});
+})();
 </script>
 <script>import('./js/cloud.js').then(()=>{if(window.Cloud)Cloud.onChange(()=>{syncAccount();syncGate()});syncGate()}).catch(e=>{console.warn('Firebase indisponível:',e);gateFail=true;syncGate()})</script>
 <button id="preChip" hidden>Cancelar pré-lances (<b>0</b>)</button>
