@@ -1114,9 +1114,14 @@ const ev0=evalPos;let chain=Promise.resolve();evalPos=(s,d)=>chain=chain.then(()
 const FB={bri:['!!','#1baca6','Brilhante'],gre:['!','#8fb4d9','Ótimo'],best:['<svg class="i"><use href="#i-star"/></svg>','#81b64c','Melhor'],exc:['<svg class="i"><use href="#i-thumb"/></svg>','#81b64c','Excelente'],good:['<svg class="i"><use href="#i-check"/></svg>','#77915f','Bom'],dub:['?','#6f8ea8','Duvidoso'],ina:['??','#8a8886','Imprecisão'],mis:['??','#e0a526','Erro'],blu:['??','#ca3431','Gafe']};
 const badge=document.createElement('div');badge.id='fbk';
 const VAL={p:1,n:3,b:3,r:5,q:9,k:99};let lossPrev=0;
-async function judge(a,b,m,g){const x=await evalPos(a,12),y=await evalPos(b,12);if(!x||!y||g!==gid||S!==b)return;
+/* BRILHANTE de verdade (como na análise do xadrez): sacrifício real de peça (se o adversário capturar, você perde 3+ de material
+   mesmo contando as recapturas), lance quase perfeito, posição que ainda não estava ganha e que continua boa */
+function seeVal(s,sq){const t=s.b[sq];if(!t)return 0;let best=0;for(const m of gen(s)){if(m.t!==sq)continue;const v=VAL[t.toLowerCase()]-seeVal(apply(s,m),sq);if(v>best)best=v}return best}
+function brilho(a,b,m,antes,depois,loss){const pc=a.b[m.f].toLowerCase();if(pc==='p'||pc==='k'||loss>1.5||antes>=70||depois<50)return false;
+ const cap=a.b[m.t],ganho=cap?VAL[cap.toLowerCase()]:0;return seeVal(b,m.t)-ganho>=3}
+async function judge(a,b,m,g){const x=await evalPos(a,14),y=await evalPos(b,14);if(!x||!y||g!==gid||S!==b)return;
  const W=a.turn==='w',loss=W?wp(x.w)-wp(y.w):wp(y.w)-wp(x.w),best=uciOf(m)===x.best,pc=a.b[m.f].toLowerCase(),cap=a.b[m.t];
- const sac=pc!=='p'&&VAL[pc]>(cap?VAL[cap.toLowerCase()]:0)+1&&attacked(b.b,m.t,b.turn)&&(W?wp(y.w):100-wp(y.w))>=45;
+ const sac=brilho(a,b,m,W?wp(x.w):100-wp(x.w),W?wp(y.w):100-wp(y.w),loss);
  const k=loss<2&&sac?'bri':best&&lossPrev>=10?'gre':best?'best':loss<2?'exc':loss<5?'good':loss<8?'dub':loss<12?'ina':loss<20?'mis':'blu';lossPrev=loss;
  const[t,c,n]=FB[k],{r,c:col}=disp(m.t);badge.innerHTML=t;badge.title=n;badge.className=k==='bri'?'bri'+(col>5?' esq':''):'';badge.style.cssText=`left:${col*12.5+8}%;top:${r*12.5-1}%;background:${c}`;board.append(badge);say(`${n}${best?'':' · melhor era '+(x.best||'')}`)}
 const mv1=doMove;doMove=function(m){const a=S;badge.remove();mv1(m);if(ui.fb&&!replay&&(!rk||cheat()))judge(a,S,m,gid)};
@@ -2260,7 +2265,7 @@ const ic=k=>`<span class="ic2" style="background:${T[k][2]}" title="${T[k][0]}">
 const loss=i=>Math.max(0,st[i-1].turn==='w'?wp(rv.ev[i-1])-wp(rv.ev[i]):wp(rv.ev[i])-wp(rv.ev[i-1]));
 function tipo(i){const c=rv.cls[i];if(c==null)return null;if(c>0)return[2,3,4,5,6,7][c];
  const m=mv[i-1],a=st[i-1],b=st[i],pc=a.b[m.f].toLowerCase(),cap=a.b[m.t],chance=a.turn==='w'?wp(rv.ev[i]):100-wp(rv.ev[i]);
- if(pc!=='p'&&V[pc]>(cap?V[cap.toLowerCase()]:0)+1&&attacked(b.b,m.t,b.turn)&&chance>=45)return 0;
+ if(brilho(a,b,m,a.turn==='w'?wp(rv.ev[i-1]):100-wp(rv.ev[i-1]),chance,loss(i)))return 0;
  return i>1&&rv.cls[i-1]>=4?1:2}
 const gv=$('gv'),moves=$('moves'),add=(id,onde,pos)=>{const e=document.createElement('div');e.id=id;onde.insertAdjacentElement(pos,e);return e};
 const top_=add('rvTop',moves,'beforebegin'),sum=add('rvSum',moves,'beforebegin'),g=add('rvG',moves,'afterend');
