@@ -438,7 +438,7 @@ let cfg={...DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem('xadrez.c
 const $=id=>document.getElementById(id);
 function saveCfg(){try{localStorage.setItem('xadrez.cfg',JSON.stringify(cfg))}catch(e){}if(typeof cloudSaveCfg==='function')cloudSaveCfg()}
 function applyCfg(){const B=document.body;if(cfg.bg==='#121519')cfg.bg=DEF.bg;B.dataset.anim=cfg.anim?'on':'off';B.dataset.coords=cfg.coords?'on':'off';B.dataset.hints=cfg.hints?'on':'off';B.dataset.moves=cfg.moves?'on':'off';$('bMvT').textContent=cfg.moves?'Lances: visíveis':'Lances: ocultos';
- $('board').dataset.bt=cfg.bt;B.style.background=cfg.bg;els.forEach(e=>e&&glyphize(e));$('mhImg').innerHTML=pieceImg('P',36);drawClk();renderCo()}
+ $('board').dataset.bt=cfg.bt;$('board').classList.toggle('p3d',!!(PS[curSet()]&&PS[curSet()].tall));B.style.background=cfg.bg;els.forEach(e=>e&&glyphize(e));$('mhImg').innerHTML=pieceImg('P',36);drawClk();renderCo()}
 
 /* ===== 7. SOM (madeira por síntese modal: sem arquivos de áudio e sem direitos autorais) ===== */
 let actx=null,mix=null;
@@ -471,6 +471,15 @@ const PN={K:'king',Q:'queen',R:'rook',B:'bishop',N:'knight',P:'pawn'};
 // Dois conjuntos completos e separados (nunca misturados). Sashité é o padrão; Chessnut (Apache 2.0) é a opção secundária.
 const PS={sashite:{n:'Sashité (padrão)',url:p=>`pieces/${p<'a'?'first':'second'}/${PN[p.toUpperCase()]}.svg`,all:'KQRBNPkqrbnp'},
  chessnut:{n:'Chessnut',url:p=>`pieces/chessnut/${p<'a'?'w':'b'}${p.toUpperCase()}.svg`}};
+
+/* Conjuntos extras: pieces/<id>/wK.webp ... bP.webp (40 estilos). Os 4 "3d_" são mais altos que a casa. */
+const NOVAS_PECAS=[["3d_chesskid", "3D Chesskid"], ["3d_plastic", "3D Plástico"], ["3d_staunton", "3D Staunton"], ["3d_wood", "3D Madeira"], ["8_bit", "8 Bit"], ["8qetl", "Estilo 8qetl"], ["alpha", "Alpha"], ["bases", "Bases"], ["book", "Livro"], ["bubblegum", "Chiclete"], ["ca09k", "Estilo ca09k"], ["cases", "Cases"], ["classic", "Clássico"], ["club", "Clube"], ["condal", "Condal"], ["dash", "Dash"], ["game_room", "Sala de jogos"], ["glass", "Vidro"], ["gothic", "Gótico"], ["graffiti", "Graffiti"], ["icy_sea", "Mar gelado"], ["light", "Claro"], ["lolz", "Lolz"], ["luca", "Luca"], ["marble", "Mármore"], ["maya", "Maia"], ["metal", "Metal"], ["modern", "Moderno"], ["nature", "Natureza"], ["neo", "Neo"], ["neo_wood", "Neo Madeira"], ["neon", "Neon"], ["newspaper", "Jornal"], ["ocean", "Oceano"], ["sky", "Céu"], ["space", "Espaço"], ["tigers", "Tigres"], ["tournament", "Torneio"], ["vintage", "Vintage"], ["wood", "Madeira"]];
+NOVAS_PECAS.forEach(([id,n])=>{PS[id]={n,url:p=>`pieces/${id}/${p<'a'?'w':'b'}${p.toUpperCase()}.webp`,tall:id.startsWith('3d_')}});
+/* Tabuleiros com fundo em imagem: boards/<id>.webp|svg (valor salvo em cfg.bt = b_<id>); l/d = cor média das casas, usada nas coordenadas */
+const NOVOS_TAB=[["8_bit", "8 Bit", "svg", "#f3f3f3", "#6a9b42"], ["sand", "Areia", "webp", "#dbcabc", "#c3ae99"], ["blue", "Azul clássico", "svg", "#eae9d2", "#4b729a"], ["4fs27", "Azul vivo", "svg", "#f2f7fa", "#5596f2"], ["bases", "Bases", "webp", "#efcba1", "#c16a37"], ["tan", "Bege", "svg", "#ecc9a3", "#d3a36b"], ["bubblegum", "Chiclete", "svg", "#ffffff", "#fbd8dd"], ["my2xa", "Cinza", "svg", "#d7d4d5", "#807a75"], ["light", "Claro", "svg", "#dcdcdc", "#ababab"], ["bju81", "Creme e dourado", "svg", "#fbfae8", "#cea861"], ["sky", "Céu", "svg", "#efefef", "#c2d7e2"], ["checkers", "Damas", "svg", "#c74d52", "#333333"], ["dash", "Dash", "webp", "#bf935a", "#703c29"], ["z4m3d", "Dourado", "svg", "#f7f7f7", "#ccab6d"], ["graffiti", "Graffiti", "webp", "#a2a2a2", "#aa8e6c"], ["newspaper", "Jornal", "webp", "#cfcec5", "#a2a19a"], ["orange", "Laranja", "svg", "#fce4b1", "#cf8c18"], ["lolz", "Lolz", "webp", "#dee7e8", "#9da5a3"], ["dark_wood", "Madeira escura", "webp", "#c7a873", "#835b37"], ["burled_wood", "Madeira nodosa", "webp", "#e6c099", "#794528"], ["icy_sea", "Mar gelado", "webp", "#d3e0e5", "#799cb1"], ["brown", "Marrom", "svg", "#efdab6", "#b58963"], ["metal", "Metal", "webp", "#deddde", "#747474"], ["marble", "Mármore", "webp", "#c4bda7", "#69655f"], ["neon", "Neon", "webp", "#c6c7c7", "#675e5a"], ["walnut", "Nogueira", "webp", "#bca17d", "#75553b"], ["6m5lc", "Oceano", "webp", "#9ec7d3", "#1f5986"], ["stone", "Pedra", "webp", "#b1aea7", "#4f4d4c"], ["parchment", "Pergaminho", "webp", "#dad5b3", "#bba56d"], ["ohdxn", "Pergaminho cinza", "webp", "#ebddb6", "#8f8f91"], ["g715q", "Rosa", "svg", "#f5f1f2", "#eb94a4"], ["purple", "Roxo", "svg", "#efefef", "#8877b6"], ["tournament", "Torneio", "webp", "#eaeae6", "#32684b"], ["translucent", "Translúcido", "svg", "#efefef", "#ababab"], ["green", "Verde clássico", "svg", "#eeeed3", "#769556"], ["red", "Vermelho", "svg", "#efd8be", "#ba5646"], ["glass", "Vidro", "webp", "#717b8e", "#29303e"]];
+{const st=document.createElement('style');st.id='tab-imagens';
+ st.textContent=NOVOS_TAB.map(([id,n,e,l,d])=>`#board[data-bt="b_${id}"]{--l:${l};--d:${d};background:url(boards/${id}.${e}) center/100% 100% no-repeat}`).join('\n');
+ document.head.append(st)}
 const avail={};
 function curSet(){const k=PS[cfg.ps]?cfg.ps:'sashite';return avail[k]!==false?k:(Object.keys(PS).find(x=>avail[x]!==false)||k)}
 const pieceImg=(p,z)=>`<img src="${PS[curSet()].url(p)}" alt=""${z?` width="${z}" height="${z}"`:''} draggable="false">`;
@@ -894,7 +903,7 @@ $('bAcct').onclick=showAccount;$('bProf').onclick=showAccount;$('bHist').onclick
 /* ===== 15. INICIALIZAÇÃO ===== */
 // Verifica cada conjunto separadamente (12 arquivos). Se o preferido estiver incompleto, usa o outro completo, sem misturar.
 const chk=set=>Promise.all('KQRBNPkqrbnp'.split('').map(p=>new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=PS[set].url(p)}))).then(a=>a.every(Boolean));
-Promise.all(Object.keys(PS).map(k=>chk(k).then(ok=>avail[k]=ok))).then(()=>{
+Promise.all([...new Set(['sashite','chessnut',cfg.ps])].filter(k=>PS[k]).map(k=>chk(k).then(ok=>avail[k]=ok))).then(()=>{
  applyCfg();newGame();booting=false;setMenu(true);appReady=true;syncAccount();
  const want=PS[cfg.ps]?cfg.ps:'sashite';
  if(avail[want]===false){const ok=Object.keys(PS).some(k=>avail[k]);
@@ -2457,6 +2466,33 @@ const draw=list=>{const q=x=>{const{r,c}=disp((8-+x[1])*8+'abcdefgh'.indexOf(x[0
 setInterval(()=>{const on=code()==='premove'&&vs&&!over&&!rv&&!(typeof replay!=='undefined'&&replay)&&S&&S.turn===vs.color&&(!vs.online||!!(window.codesOk&&codesOk())),k=on?[gid,hist.length,flip,S.turn].join():'';
  if(k===sig)return;sig=k;if($('ar2'))$('ar2').innerHTML='';const my=++job;if(!on)return;
  pmGo(toFEN(S),16,3).then(L=>{if(my!==job||!L)return;const o=[];for(const pv of L){if(pv.length>1&&legal(S).some(m=>uciOf(m)===pv[0])&&!o.includes(pv[1]))o.push(pv[1])}draw(o.slice(0,3))}).catch(()=>{})},400)}
+</script>
+<style id="tam-tabuleiro">
+/* tabuleiro um pouco maior */
+@media(min-width:701px){html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(calc(100vw - 236px - 40px),calc(100dvh - 210px),900px)!important}}
+@media(min-width:1180px){html body:not(.pip):not(.gm):not(.esp) main{grid-template-columns:auto 430px!important}
+ html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(calc(100vw - 236px - 40px - 430px - 20px),calc(100dvh - 135px),940px)!important}}
+@media(max-width:700px){html body:not(.pip):not(.gm):not(.esp) main{padding:4px 2px 24px!important}
+ html body:not(.pip):not(.gm):not(.esp) .stage:not(:fullscreen){width:min(100%,calc(100dvh - 170px))!important}}
+/* peças de qualquer proporção cabem no quadradinho; as 3D passam da casa para cima */
+img[draggable=false]{object-fit:contain;object-position:center bottom}
+#board.p3d{overflow:visible;margin-top:28px}#board.p3d .pc img{position:absolute;left:0;bottom:0;width:100%;height:auto;max-width:none}
+/* seletor de tabuleiro (Configurações) */
+.tbg{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;max-height:330px;overflow:auto;padding:2px;margin:6px 0 4px}
+.tbg .tb{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 4px;border:2px solid transparent;border-radius:10px;background:var(--raise);color:var(--ink);font-size:11.5px;line-height:1.15;min-height:0;text-align:center}
+.tbg .tb.on{border-color:var(--acc);background:var(--raise2)}
+.tbg .tb i{display:block;width:100%;aspect-ratio:1;border-radius:6px;background-size:100% 100%;background-repeat:no-repeat}
+</style>
+<script>
+/* Configurações: escolha do tabuleiro (4 temas de cor + 37 fundos) e lista de peças rolável */
+{const s2=settings;settings=function(){s2();
+ const swatch=(l,d)=>`background:conic-gradient(${d} 25%,${l} 0 50%,${d} 0 75%,${l} 0) 0 0/50% 50%`;
+ const base=[['green','Verde e creme','#eeeed2','#769656'],['wood','Madeira','#ecd3a6','#a9744f'],['blue','Azul','#dee3e6','#8ca2ad'],['graphite','Grafite','#d6d9de','#6b7280']];
+ const itens=[...base.map(([id,n,l,d])=>[id,n,swatch(l,d)]),...NOVOS_TAB.map(([id,n,e,l,d])=>['b_'+id,n,`background-image:url(boards/${e==='webp'?'thumbs/':''}${id}.${e})`])];
+ const bx=q('.pw .bx');if(!bx)return;
+ bx.insertAdjacentHTML('afterend',`<div class="bx" id="bxTab"><h3>Tabuleiro</h3><div class="tbg">${itens.map(([v,n,s])=>`<button class="tb ${cfg.bt===v?'on':''}" data-tb2="${v}" title="${n}"><i style="${s}"></i>${n}</button>`).join('')}</div></div>`);
+ qa('[data-tb2]',b=>b.onclick=()=>{cfg.bt=b.dataset.tb2;saveCfg();applyCfg();drawPieces(S);qa('[data-tb2]',x=>x.classList.toggle('on',x===b))});
+ const pg_=q('.tg[data-n="ps"]');if(pg_)Object.assign(pg_.style,{maxHeight:'300px',overflow:'auto'})}}
 </script>
 </body>
 </html>
