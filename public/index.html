@@ -946,12 +946,12 @@ document.querySelector('#bPlay+.sub').classList.add('open');$('bProf').onclick=n
 $('bHist').onclick=()=>showProfile();
 const xb=document.createElement('div');xb.id='xb';xb.innerHTML='<button id="bHint" class="pri">Dica</button><input id="code" placeholder="Códigos" aria-label="Códigos" autocomplete="off">';$('status').before(xb);
 const ghost=()=>$('code').value.trim().toLowerCase()==='fantasma',cheat=()=>ghost()||['immortal','premove'].includes($('code').value.trim().toLowerCase());
-const okc=()=>!vs||!vs.online||!!(window.codesOk&&codesOk()); // códigos: bot, mesmo aparelho e amigos online
+const okc=()=>window.mirror?window.mirrorOk!==false:(!vs||!vs.online||!!(window.codesOk&&codesOk())); // códigos: bot, mesmo aparelho e amigos online
 async function hint(auto){if(over||rv||(vs&&S.turn===vs.color)||!okc()){if(!auto)toast('A dica vale na sua vez, em partida com bot ou amigos.');return}
  if(rk&&!cheat()){toast('Na competitiva não há dicas.');return}
  const s=S;help=true;if(cheat())penal(.65);try{const r=await evalPos(s,14);if(r&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}}
 $('bHint').onclick=()=>hint();
-$('code').onchange=()=>{if(cheat()){if(!okc())return toast('Nesta partida online os códigos só valem entre amigos.','err');toast(vs&&!vs.online?'Modo dev ativo: o Elo conta normalmente.':'Código ativo.');hint(true)}else if($('code').value)toast('Código inválido.','err')};
+$('code').onchange=()=>{const v2=$('code').value.trim().toLowerCase();if(v2==='premove2'||v2==='immortal2'){window.abrirEspelho&&abrirEspelho(v2);return}if(cheat()){if(!okc())return toast('Nesta partida online os códigos só valem entre amigos.','err');toast(vs&&!vs.online?'Modo dev ativo: o Elo conta normalmente.':'Código ativo.');hint(true)}else if($('code').value)toast('Código inválido.','err')};
 const mv0=doMove;doMove=function(m){drawArrow(null);mv0(m);if(!replay&&cheat())hint(true)};
 const co0=renderCo;renderCo=function(){co0();if(!hist.length){help=false;dev=false;drawArrow(null);limpar();setTimeout(()=>{if(cheat())hint(true);soprar()},300)}};
 /* ===== CÓDIGOS SECRETOS (só contra o Stockfish): o lance não aparece na tela =====
@@ -1798,6 +1798,37 @@ addEventListener('pagehide',()=>{unsub&&unsub()});
 })();
 
 </script>
+<style>body.esp #side,body.esp #gv .tools,body.esp #bub,body.esp #xb,body.esp .ph{display:none!important}body.esp #gate{display:none!important}body.esp #board{pointer-events:none}
+#espB{position:fixed;top:0;left:0;right:0;z-index:99;background:#1f1d1b;border-bottom:2px solid #d9b36c;color:#d9b36c;font:700 13px var(--sans,sans-serif);padding:7px 12px;text-align:center}body.esp main{padding-top:40px}</style>
+<script>
+/* ===== Espelho: os códigos premove2 / immortal2 abrem a MESMA partida em outra aba, com as setas. A aba principal não é alterada (sem desconto de Elo) ===== */
+(()=>{if(!('BroadcastChannel' in window))return;const BC=new BroadcastChannel('pc-espelho'),esp=location.hash.startsWith('#espelho');
+if(!esp){let on=false,last='';
+ const snap=()=>({t:'st',u:mv.map(uciOf),flip,me:vs?(vs.color==='w'?'b':'w'):null,modo:window.getVar?getVar():'',ok:okc()});
+ const send=()=>{if(!on)return;const s=snap(),sig=JSON.stringify(s);if(sig===last)return;last=sig;BC.postMessage(s)};
+ BC.onmessage=e=>{if(e.data&&e.data.t==='hola'){on=true;last='';send()}};setInterval(send,300);
+ window.abrirEspelho=k=>{if(!okc()){toast('Nesta partida online os códigos só valem entre amigos.','err');return}
+  const w=window.open(location.href.split('#')[0]+'#espelho:'+(k==='immortal2'?'immortal':'premove'),'_blank');
+  toast(w?'Espelho aberto em outra aba.':'O navegador bloqueou a nova aba. Permita pop-ups deste site e digite o código de novo.',w?'':'err')};
+ return}
+/* aba espelho: só leitura, recebe os lances da aba principal e mostra as setas */
+const modo=(location.hash.split(':')[1]||'premove'),B=document.createElement('div');B.id='espB';B.textContent='Espelho da partida (só leitura): aguardando a aba principal…';document.body.append(B);
+document.body.classList.add('esp');window.mirror=true;cfg.sound=false;recordGame=()=>{};finish=function(){over=true};
+const tc=$('tc');if(![...tc.options].some(o=>o.value==='0+0'))tc.add(new Option('Sem relógio','0+0'));
+let got=false;
+function aplicar(s){got=true;window.mirrorOk=s.ok;B.textContent=s.ok?`Espelho da partida (só leitura) — setas do código ${modo}`:'Códigos indisponíveis nesta partida online (valem só entre amigos).';
+ try{setMenu(false)}catch(e){};pg.hidden=true;tc.disabled=false;tc.value='0+0';$('code').value=modo;
+ if(window.setVar)setVar(s.modo||'');
+ const prev=mv.map(uciOf),ext=prev.length<=s.u.length&&prev.every((u,i)=>u===s.u[i])&&flip===s.flip;
+ replay=true;rk=false;vs=null;flip=s.flip;
+ if(!ext||!hist.length&&!mv.length){newGame()}
+ for(const u of s.u.slice(mv.length)){const m=legal(S).find(x=>uciOf(x)===u);if(!m)break;doMove(m)}
+ replay=false;over=false;vs={elo:1500,color:s.me?(s.me==='w'?'b':'w'):(S.turn==='w'?'b':'w')};
+ drawArrow(null);renderHL();if(modo==='immortal')hint(true)}
+BC.onmessage=e=>{if(e.data&&e.data.t==='st')aplicar(e.data)};
+const ping=()=>{BC.postMessage({t:'hola'})};ping();const pt=setInterval(()=>{if(got)return clearInterval(pt);ping();if(!got)B.textContent='Espelho: abra esta aba a partir da partida (digite premove2 ou immortal2 lá).'},1500);
+})();
+</script>
 <script>
 /* ProjectChess: sincronização da conta entre aparelhos (Elo e histórico ficam na nuvem: users/{uid}/sync/data) */
 (()=>{
@@ -2241,7 +2272,7 @@ function escolher(k){modal(`<h2>${M[k][0]}</h2><p>${M[k][1]}</p><button data-w="
  $('md').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{closeModal();const w=b.dataset.w;
   if(w==='on'){modo='';window.VPREF=k;if($('fBar').hidden)$('fBtn').click();toast('Escolha um amigo e toque em Convidar. '+M[k][0]+' já vem selecionada.');return}
   modo=k;setup(w==='bot'?'casual':'friend');toast('Modo '+M[k][0]+': escolha o tempo e toque em Jogar.')})}
-window.setVar=k=>{modo=k||''};window.VM=M;
+window.setVar=k=>{modo=k||''};window.getVar=()=>modo;window.VM=M;
 window.abrirVariantes=bt.onclick;
 document.addEventListener('click',e=>{if(e.target.closest('#cOn,#cBots,#cFriend,#bBot,#bMenu,#side button')){modo='';window.VPREF=''}},true);
 function nevoa(){const on=ativo()==='nevoa';document.body.classList.toggle('nevoa',on&&!over);
