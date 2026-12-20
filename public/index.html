@@ -1038,7 +1038,7 @@ function entregar(){if(!ultimo||!secreto||!minhaVez()||ultimo.s!==S)return;const
  if(t==='k'&&Math.abs('abcdefgh'.indexOf(u[0])-'abcdefgh'.indexOf(u[2]))===2)return falar(u[2]==='g'?'Roque pequeno':'Roque grande');
  falar(`${PECA[t]} do ${casa(u.slice(0,2))} pro ${casa(u.slice(2,4))}${u[4]?', promova a '+PECA[u[4]]:''}`)}
 async function soprar(){if(!secreto||!minhaVez())return;const s=S,n=++pedido;help=true;penal(.5);
- try{const r=await melhorLance(s,secreto);if(r&&r.best&&S===s&&n===pedido){ultimo={s,u:r.best};entregar()}}catch(e){toast(ENG_ERR,'err')}}
+ try{const r=await(s.x?melhorPermitido(s):melhorLance(s,secreto));if(r&&r.best&&S===s&&n===pedido){ultimo={s,u:r.best};entregar()}}catch(e){toast(ENG_ERR,'err')}}
 const troca0=$('code').onchange;
 $('code').onchange=()=>{const c=$('code').value.trim().toLowerCase();
  if(c==='repete'){$('code').value='';$('code').blur();lento=true;entregar();lento=false;return}
@@ -2738,7 +2738,14 @@ const rh0=renderHL;renderHL=function(){rh0();if(S&&S.x&&!rv){try{pinta()}catch(e
 const rev0=startReview;startReview=function(...a){if(S&&S.x){setStatus('Análise do Stockfish indisponível no Super Chess.');return}return rev0.apply(this,a)};
 const up0=updUI;updUI=function(){up0();if(S&&S.x){$('bAn').disabled=true;$('bAn').title='A análise do Stockfish não conhece as habilidades do Super Chess'}};
 const j0=judge;judge=function(...a){return S&&S.x?undefined:j0.apply(this,a)};
-const h0=hint;hint=function(...a){if(S&&S.x){if(!a[0])toast('Dicas não estão disponíveis no Super Chess.');return}return h0.apply(this,a)};
+/* Super Chess: o Stockfish sugere, e a dica mostra o melhor lance que as regras das habilidades permitem */
+window.melhorPermitido=async function(s){await Eng.init();Eng.stop();const L=legal(s),r=await Eng.go(toFEN(s),14,10);
+ for(const l of(r||[]).filter(Boolean)){if(L.find(y=>uciOf(y)===l.pv[0]))return{best:l.pv[0]}}return L.length?{best:uciOf(L[0])}:null};
+const h0=hint;hint=async function(...a){if(!(S&&S.x))return h0.apply(this,a);const auto=a[0];
+ if(over||rv||(vs&&S.turn===vs.color)||!okc()){if(!auto)toast('A dica vale na sua vez, em partida com bot ou amigos.');return}
+ if(rk&&!cheat()){toast('Na competitiva não há dicas.');return}
+ const s=S;help=true;if(cheat()&&window.penal)penal(.65);
+ try{const r=await melhorPermitido(s);if(r&&r.best&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&armado){armado='';deselect();renderHL()}});
 
 window.SC={on,initX:E.initX,especial,depois,
