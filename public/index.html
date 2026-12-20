@@ -1244,10 +1244,11 @@ async function lobby(){if(g&&!over){pg.hidden=true;return}if(!await fire())retur
  <div class="bx"><h3>Como funciona o pareamento</h3><p>Você entra na fila do ritmo escolhido. Primeiro procuramos alguém a até 100 pontos do seu Elo, e a faixa aumenta 50 pontos a cada 2 segundos. As cores são sorteadas. Partidas online são casuais e não alteram o Elo.</p></div>
  <div class="bx"><h3>Últimos adversários</h3>${h.slice(0,8).map(x=>`<p>${{V:'Vitória',E:'Empate',D:'Derrota'}[x.r]} contra <b>${esc(x.opp)}</b>, ${x.tc}, ${x.n} lances</p>`).join('')||'<p>Sua primeira partida aparece aqui.</p>'}</div>`);
  qa('[data-q]',b=>b.onclick=()=>find(b.dataset.q))}
+window.lobbyFind=async(tc,v)=>{if(!await fire())return;find(tc,v||'')};
 const fresh=x=>x.at&&Date.now()-x.at.toMillis()<60000;
 
-async function find(tc){stop();const s=search={tc,t0:Date.now(),elo:eloOf(tc)},mine=ref('queue',me());
- try{await F.setDoc(mine,{uid:me(),name:cl().profile.username,elo:s.elo,tc,match:'',at:F.serverTimestamp()})}catch(e){search=null;toast('Não foi possível entrar na fila. Confira as regras.','err');return}
+async function find(tc,vr=''){stop();const s=search={tc,vr,t0:Date.now(),elo:eloOf(tc)},mine=ref('queue',me());
+ try{await F.setDoc(mine,{uid:me(),name:cl().profile.username,elo:s.elo,tc,variant:vr,match:'',at:F.serverTimestamp()})}catch(e){search=null;toast('Não foi possível entrar na fila. Confira as regras.','err');return}
  pg.hidden=true;modal(`<h2>Procurando adversário</h2><div class="radar"></div><p id="sT"></p><div class="ctl"><button id="sX">Cancelar busca</button></div>`);pend=true;
  $('sX').onclick=()=>{stop();pend=false;closeModal()};
  s.un=F.onSnapshot(mine,d=>{const m=d.data()&&d.data().match;if(m&&search===s)join(m)});
@@ -1255,12 +1256,12 @@ async function find(tc){stop();const s=search={tc,t0:Date.now(),elo:eloOf(tc)},m
   if($('sT'))$('sT').textContent=`${sec} s na fila, faixa de Elo ${s.elo-range} a ${s.elo+range}`;
   if(++tick%10===0)F.updateDoc(mine,{at:F.serverTimestamp()}).catch(()=>{});
   if(tick%2||s.busy)return;s.busy=true;
-  try{const L=(await F.getDocs(F.query(F.collection(db,'queue'),F.where('tc','==',tc)))).docs.map(d=>d.data()).filter(x=>x.uid!==me()&&!x.match&&fresh(x)&&Math.abs(x.elo-s.elo)<=range).sort((a,b)=>Math.abs(a.elo-s.elo)-Math.abs(b.elo-s.elo));
+  try{const L=(await F.getDocs(F.query(F.collection(db,'queue'),F.where('tc','==',tc)))).docs.map(d=>d.data()).filter(x=>x.uid!==me()&&!x.match&&fresh(x)&&(x.variant||'')===vr&&Math.abs(x.elo-s.elo)<=range).sort((a,b)=>Math.abs(a.elo-s.elo)-Math.abs(b.elo-s.elo));
    if(L[0]&&search===s)await pair(L[0],s)}catch(e){console.warn(e)}s.busy=false},1000)}
 async function pair(o,s){const id=F.doc(F.collection(db,'live')).id,a={uid:me(),name:cl().profile.username,elo:s.elo},b={uid:o.uid,name:o.name,elo:o.elo},[w,k]=Math.random()<.5?[a,b]:[b,a],ms=+s.tc.split('+')[0]*1000;
  await F.runTransaction(db,async t=>{const x=await t.get(ref('queue',me())),y=await t.get(ref('queue',o.uid));
   if(!x.exists()||!y.exists()||x.data().match||y.data().match)return;
-  t.set(ref('live',id),{players:[w.uid,k.uid],w,b:k,tc:s.tc,moves:[],clk:{w:ms,b:ms},status:'playing',winner:'',reason:'',draw:'',chat:{by:'',i:0,n:0},lastAt:F.serverTimestamp()});
+  t.set(ref('live',id),{players:[w.uid,k.uid],w,b:k,tc:s.tc,...(s.vr?{variant:s.vr}:{}),moves:[],clk:{w:ms,b:ms},status:'playing',winner:'',reason:'',draw:'',chat:{by:'',i:0,n:0},lastAt:F.serverTimestamp()});
   t.update(x.ref,{match:id});t.update(y.ref,{match:id})})}
 function stop(){if(!search)return;clearInterval(search.iv);search.un&&search.un();search=null;F.deleteDoc(ref('queue',me())).catch(()=>{})}
 
@@ -1315,7 +1316,7 @@ finish=(text,kind,winner)=>{if(!g)return baseFin(text,kind,winner);
  if(!remote)setTimeout(()=>send({status:'over',winner:winner||'',reason:text}),300);
  const r=!winner?'E':winner===g.color?'V':'D';localStorage.setItem(key_(),JSON.stringify([{r,opp:g.opp.name,tc:g.tc,n:Math.ceil(mv.length/2)},...record()].slice(0,50)));
  if(g.trio){const d0=T&&T.d,host=!!d0&&d0.host===me();if($('tchat'))$('tchat').hidden=true;setTimeout(()=>{const b=$('mNew');if(b){b.textContent=host?'Revanche (novo lobby)':'Fechar';b.onclick=()=>{closeModal();trioFim(host,d0)}}},1100);return}
- const tc=g.tc,fr=g.friend?friends.find(f=>other(f)===g.opp.uid):null,isF=g.friend,vr=g.variant||'';setTimeout(()=>{const b=$('mNew');if(b){b.textContent=isF?'Revanche':'Buscar outra partida';b.onclick=()=>{closeModal();leave();isF?fr&&invite(fr,vr):find(tc)}}},1100)};
+ const tc=g.tc,fr=g.friend?friends.find(f=>other(f)===g.opp.uid):null,isF=g.friend,vr=g.variant||'';setTimeout(()=>{const b=$('mNew');if(b){b.textContent=isF?'Revanche':'Buscar outra partida';b.onclick=()=>{closeModal();leave();isF?fr&&invite(fr,vr):find(tc,vr||'')}}},1100)};
 function leave(){if(!g)return;if(g.trio){const t=T;T=null;t&&t.un&&t.un();t&&t.unC&&t.unC();if($('tchat'))$('tchat').hidden=true}g.un&&g.un();g=null;vs=null;window.setVar&&setVar('');$('chat').hidden=true;$('bDraw').classList.remove('on')}
 
 $('status').insertAdjacentHTML('afterend',`<div id="chat" hidden>${MSG.map((m,i)=>`<button data-m="${i}">${m}</button>`).join('')}</div>`);
@@ -2366,11 +2367,12 @@ const bt=[...document.querySelectorAll('.card')].find(b=>b.textContent.includes(
 if(!bt)return;bt.disabled=false;bt.title='';bt.querySelector('.soon')?.remove();
 bt.onclick=()=>{modal(`<h2>Variantes</h2><button data-mo="trio" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border:1px solid #d9b36c"><b>2 contra 1</b> <small>(online, 3 jogadores)</small><br><small>Crie um lobby, convide 2 amigos: dois controlam as mesmas peças contra um.</small></button>${Object.entries(M).map(([k,[n,d]])=>`<button data-mo="${k}" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>${n}</b><br><small>${d}</small></button>`).join('')}<div class="ctl"><button id="mClose">Voltar</button></div>`);
  $('mClose').onclick=closeModal;$('md').querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{closeModal();if(b.dataset.mo==='trio'){window.Trio?Trio.abrir():toast('Entre na sua conta para jogar online.');return}escolher(b.dataset.mo)})};
-function escolher(k){modal(`<h2>${M[k][0]}</h2><p>${M[k][1]}</p>${k==='super'?'':'<button data-w="bot" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>Contra o Stockfish</b></button>'}<button data-w="loc" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>Com um amigo no mesmo aparelho</b></button><button data-w="on" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border:1px solid #d9b36c"><b>Online com um amigo</b><br><small>Convite pelo botão Amigos, com códigos liberados para os dois.</small></button><div class="ctl"><button id="mClose">Voltar</button></div>`);
+function escolher(k){modal(`<h2>${M[k][0]}</h2><p>${M[k][1]}</p><button data-w="q" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border:1px solid #81b64c"><b>Buscar partida online</b><br><small>Pareamento automático com jogadores do seu nível, só nesta variante.</small></button>${k==='super'?'':'<button data-w="bot" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>Contra o Stockfish</b></button>'}<button data-w="loc" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px"><b>Com um amigo no mesmo aparelho</b></button><button data-w="on" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border:1px solid #d9b36c"><b>Online com um amigo</b><br><small>Convite pelo botão Amigos, com códigos liberados para os dois.</small></button><div class="ctl"><button id="mClose">Voltar</button></div>`);
  $('mClose').onclick=()=>bt.onclick();
  $('md').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{closeModal();const w=b.dataset.w;
+  if(w==='q'){const L=[['180+2','3 | 2'],['300+0','5 min'],['600+0','10 min'],['900+10','15 | 10']];modal(`<h2>${M[k][0]}: escolha o tempo</h2>${L.map(([v,l])=>`<button data-tq="${v}" style="display:block;width:100%;margin:6px 0;padding:12px"><b>${l}</b></button>`).join('')}<div class="ctl"><button id="mClose">Voltar</button></div>`);$('mClose').onclick=()=>escolher(k);$('md').querySelectorAll('[data-tq]').forEach(x=>x.onclick=()=>{closeModal();modo='';window.lobbyFind?lobbyFind(x.dataset.tq,k):toast('Entre na sua conta para jogar online.','err')});return}
   if(w==='on'){modo='';window.VPREF=k;if($('fBar').hidden)$('fBtn').click();toast('Escolha um amigo e toque em Convidar. '+M[k][0]+' já vem selecionada.');return}
-  modo=k;setup(w==='bot'?'casual':'friend');toast('Modo '+M[k][0]+': escolha o tempo e toque em Jogar.')})}
+  modo=k;setup(w==='bot'?'casual':'friend');if(w==='bot'){const h=document.querySelector('#pg h1');if(h)h.textContent='Buscar partida: '+M[k][0]}toast('Modo '+M[k][0]+': escolha o tempo e toque em Buscar partida.')})}
 window.setVar=k=>{modo=k||''};window.getVar=()=>modo;window.VM=M;
 window.abrirVariantes=bt.onclick;
 document.addEventListener('click',e=>{if(e.target.closest('#cOn,#cBots,#cFriend,#bBot,#bMenu,#side button')){modo='';window.VPREF=''}},true);
