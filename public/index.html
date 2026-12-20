@@ -1254,7 +1254,7 @@ async function find(tc,vr=''){stop();const s=search={tc,vr,t0:Date.now(),elo:elo
  s.un=F.onSnapshot(mine,d=>{const m=d.data()&&d.data().match;if(m&&search===s)join(m)});
  let tick=0;s.iv=setInterval(async()=>{const sec=Math.round((Date.now()-s.t0)/1000),range=100+Math.floor(sec/2)*50;
   if($('sT'))$('sT').textContent=`${sec} s na fila, faixa de Elo ${s.elo-range} a ${s.elo+range}`;
-  if(sec>=10&&!s.fb&&search===s){s.fb=1;stop();if(window.fakeMatch)fakeMatch(tc,vr);else{pend=false;closeModal();toast('Ninguém disponível agora.','err')}return}
+  if(sec>=10&&!s.fb&&search===s){s.fb=1;stop();if(vr==='super'){pend=false;closeModal();toast('Ninguém está procurando Super Chess agora. Convide um amigo para jogar.','err');return}if(window.fakeMatch)fakeMatch(tc,vr);else{pend=false;closeModal();toast('Ninguém disponível agora.','err')}return}
   if(++tick%10===0)F.updateDoc(mine,{at:F.serverTimestamp()}).catch(()=>{});
   if(tick%2||s.busy)return;s.busy=true;
   try{const L=(await F.getDocs(F.query(F.collection(db,'queue'),F.where('tc','==',tc)))).docs.map(d=>d.data()).filter(x=>x.uid!==me()&&!x.match&&fresh(x)&&(x.variant||'')===vr&&Math.abs(x.elo-s.elo)<=range).sort((a,b)=>Math.abs(a.elo-s.elo)-Math.abs(b.elo-s.elo));
@@ -1652,7 +1652,7 @@ setup=function(kind){
   await sleep(rnd(3500,9000));clearInterval(iv);if(cancel)return;
   const t=$('tc');if(![...t.options].some(o=>o.value===sel.tc))t.add(new Option(lb(sel.tc),sel.tc));t.value=sel.tc;
   closeModal();rk=ranked;vs={elo,color:c==='w'?'b':'w',fake:P};flip=c==='b';newGame();toast(`Adversário encontrado: ${P.name} (${elo}).`)}};
-window.fakeMatch=(tc,vr)=>{const[a,b]=tc.split('+'),my=rating(load(),catOf(+a,+b)),elo=Math.max(100,Math.min(3200,my+rnd(-35,35))),P=pick(),c=Math.random()<.5?'w':'b',t=$('tc');if(![...t.options].some(o=>o.value===tc))t.add(new Option(tc,tc));t.value=tc;window.setVar&&setVar(vr||'');pend=false;closeModal();rk=false;vs={elo,color:c==='w'?'b':'w',fake:P};flip=c==='b';newGame();toast(`Adversário encontrado: ${P.name} (${elo}).`)};
+window.fakeMatch=(tc,vr)=>{if(vr==='super'){pend=false;closeModal();toast('O Super Chess não tem versão contra o Stockfish.','err');return}const[a,b]=tc.split('+'),my=rating(load(),catOf(+a,+b)),elo=Math.max(100,Math.min(3200,my+rnd(-35,35))),P=pick(),c=Math.random()<.5?'w':'b',t=$('tc');if(![...t.options].some(o=>o.value===tc))t.add(new Option(tc,tc));t.value=tc;window.setVar&&setVar(vr||'');pend=false;closeModal();rk=false;vs={elo,color:c==='w'?'b':'w',fake:P};flip=c==='b';newGame();toast(`Adversário encontrado: ${P.name} (${elo}).`)};
 const dc=drawClk;drawClk=function(){dc();if(!vs||!vs.fake)return;const f=vs.fake,top=flip?'w':'b';
  if(top===vs.color){$('nTop').innerHTML=`${esc(f.name)} (${vs.elo})<span class="cc">${f.cc}</span>`;$('avTop').replaceChildren(f.img)}
  else{$('nBot').innerHTML=`${esc(f.name)} (${vs.elo})<span class="cc">${f.cc}</span>`;$('avBot').replaceChildren(f.img)}};
