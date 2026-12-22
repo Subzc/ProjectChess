@@ -545,7 +545,7 @@ function doMove(m){
  snd(ev);renderHL();renderMoves();lowSec=-1;
  if(res)finish(res.t,res.k,res.w);else setStatus(`Vez das ${S.turn==='w'?'Brancas':'Pretas'}${chk?' — xeque':''}`);
  drawClk();if(vs&&!over&&S.turn===vs.color)botTurn();else if(vs&&!over&&pre)runPre()}
-function finish(text,kind,winner){over=true;pre=null;psel=-1;plg=[];recordGame(text,kind,winner);updUI();setStatus(text);drawClk();renderHL();
+function finish(text,kind,winner){promoClose();over=true;pre=null;psel=-1;plg=[];recordGame(text,kind,winner);updUI();setStatus(text);drawClk();renderHL();
  const mate=!!winner&&text.startsWith('Xeque-mate');
  if(mate)marcarMate(winner);else if(winner){const ke=els[kingSq(S,winner==='w'?'b':'w')];if(ke){ke.classList.add(cfg.anim?'shake':'x');setTimeout(()=>ke.classList.add('fall'),cfg.anim?500:0)}}
  setTimeout(()=>{const lost=vs&&winner===vs.color;snd(kind==='win'?(lost?'defeat':'victory'):'draw');if(kind==='win'&&!lost)confetti();
@@ -557,11 +557,34 @@ function marcarMate(v){const perde=v==='w'?'b':'w',rei=kingSq(S,perde),meu=kingS
  dando.forEach(q=>marca(q,'da'));
  marca(rei,'perdeu',`<b><em>♚\uFE0E</em><span>Xeque-mate</span></b>`);
  marca(meu,'venceu',`<b><em>♛\uFE0E</em><span>Vencedor</span></b>`)}
-function attempt(ms){if(ms.length>1){pend=true;const W=S.turn==='w';
-  modal(`<h2>Promover peão</h2><div class="promo">${'qrbn'.split('').map(q=>`<button data-q="${q}" >${pieceImg(W?q.toUpperCase():q,56)}</button>`).join('')}</div>`);
-  $('md').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const m=ms.find(x=>x.p===b.dataset.q);closeModal();doMove(m)});
-  if(els[ms[0].f])place(els[ms[0].f],ms[0].f)}
- else doMove(ms[0])}
+function attempt(ms){if(ms.length>1)promoPick(ms);else doMove(ms[0])}
+/* Promoção estilo chess.com: o peão desliza até a casa de promoção e uma coluna vertical aparece sobre ela
+   (dama, cavalo, torre, bispo e um "x" para cancelar). Sem janela modal no meio da tela. */
+let promoOff=null;
+function promoClose(){if(promoOff){promoOff();promoOff=null}}
+function promoPick(ms){if(pend)return;
+ const f=ms[0].f,t=ms[0].t,pawn=els[f],S0=S,my=gid;if(!pawn)return;
+ const W=colorOf(S.b[f])==='w',{r,c}=disp(t),NM={q:'Dama',n:'Cavalo',r:'Torre',b:'Bispo'};
+ pend=true;sel=-1;lg=[];renderHL();
+ pawn.classList.remove('drag','snap');pawn.classList.add('pslide','pr');place(pawn,t);
+ let bk=null,box=null,done=false;
+ const stale=()=>S!==S0||my!==gid||!pawn.isConnected;
+ const close=()=>{if(done)return;done=true;clearTimeout(tm);removeEventListener('keydown',key,true);if(bk)bk.remove();if(box)box.remove();pend=false;promoOff=null};
+ const choose=q=>{const m=ms.find(x=>x.p===q);const bad=stale();close();pawn.classList.remove('pslide','pr');if(bad||!m)return;doMove(m)};
+ const cancel=()=>{const bad=stale();close();if(bad)return;place(pawn,f);setTimeout(()=>pawn.classList.remove('pslide','pr'),cfg.anim?260:0);renderHL()};
+ const key=e=>{const k=e.key.toLowerCase(),M={q:'q',d:'q',n:'n',c:'n',r:'r',t:'r',b:'b'};
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancel()}else if(M[k]&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();e.stopPropagation();choose(M[k])}};
+ const show=()=>{if(done)return;if(stale()){close();return}
+  bk=document.createElement('div');bk.id='promoBk';bk.onpointerdown=e=>{e.preventDefault();e.stopPropagation();cancel()};
+  box=document.createElement('div');box.id='promoPick';box.setAttribute('role','dialog');box.setAttribute('aria-label','Escolha a peça da promoção');
+  box.className=r<4?'top':'bot';box.style.left=c*12.5+'%';box.style[r<4?'top':'bottom']=(r<4?r:7-r)*12.5+'%';
+  box.onpointerdown=e=>e.stopPropagation();
+  box.innerHTML='qnrb'.split('').map(q=>`<button type="button" data-q="${q}" aria-label="Promover a ${NM[q]}" title="${NM[q]}">${pieceImg(W?q.toUpperCase():q)}</button>`).join('')+
+   '<button type="button" class="px" data-q="" aria-label="Cancelar promoção" title="Cancelar"><svg viewBox="0 0 24 24" width="40%" height="40%" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  box.querySelectorAll('button').forEach(b=>b.onclick=ev=>{ev.stopPropagation();b.dataset.q?choose(b.dataset.q):cancel()});
+  board.append(bk,box);if(cfg.anim===false)box.classList.add('now');snd('notification')};
+ addEventListener('keydown',key,true);
+ const tm=setTimeout(show,cfg.anim?230:0);promoOff=()=>cancel()}
 
 /* ===== 12. ENTRADA: ARRASTAR E CLICAR ===== */
 const board=$('board');
@@ -646,7 +669,7 @@ addEventListener('keydown',e=>{if(e.key!=='Escape'||!S||$('ov').classList.contai
  const had=marks.length>0;if(had)clearMarks();if(!cancelPre()&&!had)return});
 
 /* ===== 13. PARTIDA, RELÓGIO E CONTROLES ===== */
-function newGame(){gid++;pre=null;psel=-1;plg=[];marks=[];ad=null;if(rv){Eng.stop();rv=null;document.body.classList.remove('rv');$('an').hidden=true;$('ar').innerHTML=''}{const[a,b]=$('tc').value.split('+');tcSec=+a;inc=+b}S=fromFEN(START);if(window.SC&&SC.on())S.x=SCE.initX();hist=[];mv=[];st=[S];els=[];sel=-1;lg=[];last=null;over=false;pend=false;seen={};seen[key(S)]=1;clk={w:tcSec*1000,b:tcSec*1000};lowSec=-1;
+function newGame(){promoClose();gid++;pre=null;psel=-1;plg=[];marks=[];ad=null;if(rv){Eng.stop();rv=null;document.body.classList.remove('rv');$('an').hidden=true;$('ar').innerHTML=''}{const[a,b]=$('tc').value.split('+');tcSec=+a;inc=+b}S=fromFEN(START);if(window.SC&&SC.on())S.x=SCE.initX();hist=[];mv=[];st=[S];els=[];sel=-1;lg=[];last=null;over=false;pend=false;seen={};seen[key(S)]=1;clk={w:tcSec*1000,b:tcSec*1000};lowSec=-1;
  $('pcs').innerHTML='';S.b.forEach((p,q)=>p&&mkPiece(q,p));renderCo();renderHL();renderMoves();drawClk();setStatus('Vez das Brancas');
  board.classList.remove('start');void board.offsetWidth;board.classList.add('start');snd('game-start');updUI();if(window.SC)SC.reset();if(!booting)setMenu(false);if(vs&&vs.color==='w')botTurn()}
 setInterval(()=>{const n=Date.now(),dt=n-tick;tick=n;if(menuOn||over||rv||!tcSec||!hist.length)return;const k=S.turn;clk[k]-=dt;
@@ -785,7 +808,7 @@ $('bBot').onclick=()=>{const e0=vs?vs.elo:1500;
  $('bPP').onclick=()=>{closeModal();vs=null;flip=false;newGame()}};
 
 /* ===== 14d. MENU INICIAL ===== */
-function setMenu(on){menuOn=on;$('menu').hidden=!on;$('gv').hidden=on}
+function setMenu(on){if(on)promoClose();menuOn=on;$('menu').hidden=!on;$('gv').hidden=on}
 $('cBots').onclick=()=>$('bBot').onclick();
 $('cFriend').onclick=()=>{vs=null;flip=false;newGame()};
 $('bMenu').onclick=()=>{if(!over&&hist.length&&!confirm('Sair da partida atual?'))return;
@@ -3000,5 +3023,23 @@ new ResizeObserver(snap).observe(st);window.addEventListener('resize',snap);snap
  const warm=()=>{try{if(cheat()||secreto){const p=Eng.init();p&&p.catch&&p.catch(()=>{})}}catch(e){}};
  $('code').addEventListener('input',warm);$('code').addEventListener('change',warm)})();
 </script>
+<style id="promoCss">
+/* ===== Seletor de promoção (coluna sobre a casa) ===== */
+.pc.pslide{transition:transform .22s cubic-bezier(.3,.7,.3,1)!important}.pc.pr{z-index:8}
+#promoBk{position:absolute;inset:0;z-index:30;background:rgba(255,255,255,.28);cursor:default;animation:pbk .15s ease-out}
+#promoPick{position:absolute;z-index:31;width:12.5%;display:flex;flex-direction:column;background:#fff;border-radius:3px;box-shadow:0 6px 22px rgba(0,0,0,.5);overflow:hidden;animation:ppick .16s cubic-bezier(.2,.9,.3,1.1);transform-origin:top center}
+#promoPick.bot{flex-direction:column-reverse;transform-origin:bottom center}
+#promoPick.now,#promoBk.now{animation:none}
+#promoPick button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:100%;aspect-ratio:1;cursor:pointer;background:#fff;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .1s}
+#promoPick button img{width:92%;height:92%;pointer-events:none;user-select:none;-webkit-user-drag:none}
+#promoPick button:hover,#promoPick button:focus-visible{background:#e6e6e6}
+#promoPick button:active{background:#d6d6d6}
+#promoPick button:focus-visible{outline:3px solid #81b64c;outline-offset:-3px}
+#promoPick button.px{aspect-ratio:auto;height:6.5cqw;min-height:26px;background:#ededed;color:#7b7b7b}
+#promoPick button.px:hover{background:#dcdcdc;color:#444}
+@keyframes pbk{from{opacity:0}}
+@keyframes ppick{from{opacity:0;transform:scaleY(.6)}}
+body[data-anim=off] #promoPick,body[data-anim=off] #promoBk{animation:none}
+</style>
 </body>
 </html>
