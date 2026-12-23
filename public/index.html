@@ -283,12 +283,15 @@ body[data-anim=off] .md,body[data-anim=off] #ov.on,body[data-anim=off] #board.st
 #ov{align-items:flex-end;padding:0}.md,.md:has(.gh){width:100%;max-width:100%;max-height:88dvh;overflow:auto;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 .gh{grid-template-columns:84px 1fr}.ga{grid-column:1/-1;flex-direction:row}.ga button{flex:1}}
 </style>
-<script>/* erros ficam na tela até tocar em Fechar */
-(()=>{const vistos=new Set();window.verErro=t=>{if(!document.body||vistos.has(t))return;vistos.add(t);let b=document.getElementById('errBox');
-if(!b){b=document.createElement('div');b.id='errBox';b.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:2000;max-height:40vh;overflow:auto;background:#7a1f1f;color:#fff;border-radius:8px;padding:10px;font:13px/1.4 monospace;word-break:break-word';b.innerHTML='<button style="float:right;padding:6px 12px">Fechar</button>';b.firstChild.onclick=()=>{b.remove();vistos.clear()};document.body.append(b)}
-const d=document.createElement('div');d.textContent=t;b.append(d)};
-addEventListener('error',e=>{if(e.message&&!/ResizeObserver/.test(e.message))verErro('Erro: '+e.message+' (linha '+e.lineno+')')});
-addEventListener('unhandledrejection',e=>verErro('Falha: '+((e.reason&&(e.reason.code||e.reason.message))||e.reason)))})();</script>
+<script>/* o Stockfish quebra com mais de 32 peças (possível no Super Chess): ele recebe uma cópia da posição sem os peões excedentes */
+(()=>{const pm=Worker.prototype.postMessage,vistos=new WeakSet();
+const limpa=f=>{const P=f.split(' '),g=P[0].split('/').map(l=>[...l.replace(/\d/g,d=>'.'.repeat(+d))]);
+ for(const branca of[true,false]){const meu=c=>c!=='.'&&(c===c.toUpperCase())===branca;let n=g.flat().filter(meu).length;
+  for(const tipos of['p','qrbn'])for(const l of g)for(let i=0;i<8&&n>16;i++)if(meu(l[i])&&tipos.includes(l[i].toLowerCase())){l[i]='.';n--}}
+ P[0]=g.map(l=>l.join('').replace(/\.+/g,m=>m.length)).join('/');return P.join(' ')};
+Worker.prototype.postMessage=function(m,...r){if(typeof m==='string'){if(!vistos.has(this)){vistos.add(this);this.addEventListener('error',e=>e.preventDefault())}
+  if(m.startsWith('position fen '))m='position fen '+limpa(m.slice(13))}
+ return pm.call(this,m,...r)}})();</script>
 <script>if(location.hash.startsWith('#espelho')){try{const w=new Worker(URL.createObjectURL(new Blob(['const t={};onmessage=e=>{const d=e.data;if(d.c){clearInterval(t[d.id]);delete t[d.id]}else t[d.id]=setInterval(()=>postMessage(d.id),d.ms)}'],{type:'text/javascript'}))),f={};let n=1e6;w.onmessage=e=>{const x=f[e.data];x&&x()};
 const si=window.setInterval.bind(window),ci=window.clearInterval.bind(window);window.setInterval=(fn,ms,...a)=>{if(typeof fn!=='function')return si(fn,ms);const id=++n;f[id]=()=>fn(...a);w.postMessage({id,ms:ms||0});return id};window.clearInterval=id=>{if(id>=1e6){delete f[id];w.postMessage({id,c:1})}else ci(id)}}catch(e){}}</script>
 </head>
@@ -2682,7 +2685,7 @@ function pinta(){camadas();const X=S,x=X.x;let h='';
   if(sel<0&&!qx){const fs=new Set(legal(S).filter(m=>m.sp===SP[armado]).map(m=>m.f));for(const q of fs)h+=`<div class="scS cand" style="${pos(q)}"></div>`}
   for(const m of lg)h+=`<div class="scS ${SP[armado]}T" style="${pos(m.t)}"></div>`}
  if(qx)h+=`<div class="scS orig" style="${pos(qx.f)}"></div>`;
- $('scfx').innerHTML=h;painel()}
+ const fx=$('scfx');if(fx._h!==h||!fx.firstChild){fx.innerHTML=h;fx._h=h}painel()}
 
 /* ===== painel de habilidades ===== */
 function chip(x,c,k){const t=k==='k'?'K':'';let cls='ch',txt='',n='';
@@ -3232,5 +3235,9 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.c
  window.verErro&&verErro('Stockfish falhou ('+erro.message+'). Confira os arquivos .js e .wasm na pasta engine/. Lance feito sem o motor.');
  const L=legal(s),c=L.filter(x=>s.b[x.t]),P=c.length?c:L;return P[Math.random()*P.length|0]||null}}
 </script>
+<style>@media(pointer:coarse){/* Super Chess leve no celular */
+.scS i,.scS::before,.scS::after{animation:none!important;box-shadow:none!important}
+.scR,.scBeam,.scQ{display:none!important}
+.pc.scSpawn,.pc.scTpIn,.pc.scTpOut,.pc.scCarga,.pc.scGlow{animation:none!important;filter:none!important}}</style>
 </body>
 </html>
