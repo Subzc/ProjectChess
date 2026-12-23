@@ -791,7 +791,7 @@ async function botPick(s,elo,color,clkMs){const L=legal(s);if(L.length===1)retur
 async function botTurn(){const my=gid;if(!vs||over||rv||S.turn!==vs.color)return;setStatus(Bot.w?'Stockfish está pensando…':'Carregando o Stockfish (na primeira vez pode levar um pouco)…');const t0=Date.now();let m=null;
  try{m=await botPick(S,vs.elo,vs.color,tcSec?clk[vs.color]:null)}catch(e){setStatus(ENG_ERR);return}
  const wait=SPD().w-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
- if(ui.fb!==false&&window.fbP)await Promise.race([window.fbP,new Promise(r=>setTimeout(r,SPD().id==='i'?250:900))]);
+ if(ui.fb!==false&&window.fbP)await Promise.race([window.fbP,new Promise(r=>setTimeout(r,SPD().id==='i'||vs.fake?250:900))]);
  if(my!==gid||over||!vs||S.turn!==vs.color||pend||!m)return;doMove(m)}
 function updUI(){$('bAn').disabled=liveRated||!!(vs&&!over);$('bAn').title=vs&&!over?'A análise fica disponível quando a partida terminar':'';$('bDraw').disabled=!!vs;$('bDraw').title=vs?'O Stockfish ainda não aceita empate por acordo':''}
 $('bBot').onclick=()=>{const e0=vs?vs.elo:1500;
@@ -1678,7 +1678,7 @@ window.fakeMatch=(tc,vr)=>{const[a,b]=tc.split('+'),my=rating(load(),catOf(+a,+b
 const dc=drawClk;drawClk=function(){dc();if(!vs||!vs.fake)return;const f=vs.fake,top=flip?'w':'b';
  if(top===vs.color){$('nTop').innerHTML=`${esc(f.name)} (${vs.elo})<span class="cc">${f.cc}</span>`;$('avTop').replaceChildren(f.img)}
  else{$('nBot').innerHTML=`${esc(f.name)} (${vs.elo})<span class="cc">${f.cc}</span>`;$('avBot').replaceChildren(f.img)}};
-const bp=botPick;botPick=async(...a)=>{const r=await bp(...a);if(vs&&vs.fake&&!over){const fast=typeof tcSec!=='undefined'&&tcSec&&tcSec<=120;await sleep(fast?rnd(150,700):rnd(600,2800))}return r};
+const bp=botPick;botPick=async(...a)=>{const r=await bp(...a);if(vs&&vs.fake&&!over){const fast=typeof tcSec!=='undefined'&&tcSec&&tcSec<=120;await sleep(fast?rnd(0,150):rnd(100,700))}return r};
 const ss=setStatus;setStatus=function(t){return ss(vs&&vs.fake&&/Stockfish/.test(t)?'Adversário pensando…':t)};
 const rg=recordGame;recordGame=function(...a){const f=vs&&vs.fake;rg(...a);if(f){try{const d=load(),h=d.h.reduce((x,y)=>!x||y.at>x.at?y:x,null);if(h){h.fake=f.name;store(d)}}catch(e){}}};
 })();
@@ -3124,7 +3124,7 @@ const tcGroupsFor=ranked=>Object.fromEntries(TC_GROUPS.map(([n,i,l])=>[`<svg cla
 const BSP=[{id:'n',n:'Normal',f:1,w:500},{id:'r',n:'Rápido',f:.35,w:220},{id:'l',n:'Relâmpago',f:.12,w:90},{id:'i',n:'Instantâneo',f:.03,w:0}];
 const getSpd=()=>{let i='n';try{i=localStorage.getItem('pc.spd')||'n'}catch(e){}return BSP.find(x=>x.id===i)||BSP[0]};
 const setSpd=i=>{try{localStorage.setItem('pc.spd',i)}catch(e){}};
-const SPD=()=>vs&&vs.fake?BSP[0]:getSpd(); // campeonatos oficiais ignoram o modo rápido
+const SPD=()=>vs&&vs.fake?{id:'p',f:.4,w:150}:getSpd(); // campeonatos oficiais ignoram o modo rápido
 /* ---------- motor próprio do feedback e da análise (não disputa a fila da dica) ---------- */
 const AN=Object.assign({},Eng,{w:null,p:null,cur:null,h:null,seq:0,urls:ENG_URLS,tmo:25000});
 let anQ=Promise.resolve();const anRun=(fen,go,mpv)=>{const p=anQ.then(()=>AN.go(fen,go,mpv)).catch(()=>null);anQ=p;return p};
