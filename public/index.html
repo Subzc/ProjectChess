@@ -776,10 +776,10 @@ async function botPick(s,elo,color,clkMs){const L=legal(s);if(L.length===1)retur
  if(elo>ELO_MAX){ // 3200: força máxima, sem o limitador de Elo e com mais tempo (respeitando o relógio)
   if(!Bot.hset){send('setoption name Hash value 64');Bot.hset=1}
   send('setoption name UCI_LimitStrength value false');send('setoption name Skill Level value 20');
-  let mt=4000;if(clkMs!=null)mt=Math.max(250,Math.min(6000,clkMs/30));
+  let mt=4000;if(clkMs!=null)mt=Math.max(250,Math.min(6000,clkMs/30));mt=Math.max(30,mt*SPD().f);
   const r=await Bot.go(toFEN(s),'movetime '+Math.round(mt),1);return r&&r[0]?L.find(m=>uciOf(m)===r[0].pv[0])||null:null}
  if(elo>=ELO_MIN){send('setoption name UCI_LimitStrength value true');send('setoption name UCI_Elo value '+Math.min(elo,ELO_MAX));
-  let mt=Math.max(150,Math.min(1500,200+elo*.4));if(clkMs!=null)mt=Math.min(mt,Math.max(80,clkMs/40));
+  let mt=Math.max(150,Math.min(1500,200+elo*.4));if(clkMs!=null)mt=Math.min(mt,Math.max(80,clkMs/40));mt=Math.max(30,mt*SPD().f);
   const r=await Bot.go(toFEN(s),'movetime '+Math.round(mt),1);return r&&r[0]?L.find(m=>uciOf(m)===r[0].pv[0])||null:null}
  if(Math.random()<(ELO_MIN-elo)/ELO_MIN*.75)return L[Math.random()*L.length|0];
  send('setoption name UCI_LimitStrength value false');
@@ -790,7 +790,8 @@ async function botPick(s,elo,color,clkMs){const L=legal(s);if(L.length===1)retur
 /*BOT_END*/
 async function botTurn(){const my=gid;if(!vs||over||rv||S.turn!==vs.color)return;setStatus(Bot.w?'Stockfish está pensando…':'Carregando o Stockfish (na primeira vez pode levar um pouco)…');const t0=Date.now();let m=null;
  try{m=await botPick(S,vs.elo,vs.color,tcSec?clk[vs.color]:null)}catch(e){setStatus(ENG_ERR);return}
- const wait=500-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
+ const wait=SPD().w-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
+ if(ui.fb!==false&&window.fbP)await Promise.race([window.fbP,new Promise(r=>setTimeout(r,SPD().id==='i'?250:900))]);
  if(my!==gid||over||!vs||S.turn!==vs.color||pend||!m)return;doMove(m)}
 function updUI(){$('bAn').disabled=liveRated||!!(vs&&!over);$('bAn').title=vs&&!over?'A análise fica disponível quando a partida terminar':'';$('bDraw').disabled=!!vs;$('bDraw').title=vs?'O Stockfish ainda não aceita empate por acordo':''}
 $('bBot').onclick=()=>{const e0=vs?vs.elo:1500;
@@ -799,12 +800,13 @@ $('bBot').onclick=()=>{const e0=vs?vs.elo:1500;
  <input id="bEr" type="range" min="100" max="3200" step="10" value="${e0}" style="width:100%" aria-label="Elo">
  <p id="bNote" style="color:var(--mut);font-size:13px;margin:6px 0"></p>
  <div class="row"><label for="bC">Você joga de</label><select id="bC"><option value="w">Brancas</option><option value="b">Pretas</option><option value="r">Aleatório</option></select></div>
+ <div class="row"><label for="bSp">Velocidade</label><select id="bSp">${BSP.map(x=>`<option value="${x.id}"${x.id===getSpd().id?' selected':''}>${x.n}</option>`).join('')}</select></div>
  <p style="color:var(--mut);font-size:13px;margin:6px 0">Usa o controle de tempo selecionado ao lado. Durante a partida a análise do Stockfish fica bloqueada.</p>
  <div class="ctl"><button class="pri" id="bGo">Jogar</button><button id="bPP">Jogar a dois</button></div>`);
  const n=$('bEn'),r=$('bEr'),note=$('bNote'),clamp=v=>Math.max(100,Math.min(3200,Math.round(+v)||1500));
  const upd=()=>{const e=clamp(n.value);note.textContent=e>ELO_MAX?'Força máxima: sem limitador de Elo, motor completo (se o arquivo da pasta engine/ estiver instalado) e até 6 s por lance. É o nível mais difícil.':e>=ELO_MIN?'Elo calibrado pelo próprio Stockfish (opção UCI_Elo, referência CCRL em controle longo). A força real varia com o tempo de reflexão e não equivale a um Elo Chess.com ou Lichess.':'Abaixo de '+ELO_MIN+' o Stockfish não tem calibração. Uso um método próprio (erros aleatórios ponderados), então o Elo é apenas uma estimativa.'};
  n.oninput=()=>{r.value=clamp(n.value);upd()};r.oninput=()=>{n.value=r.value;upd()};upd();
- $('bGo').onclick=()=>{const e=clamp(n.value);let c=$('bC').value;if(c==='r')c=Math.random()<.5?'w':'b';closeModal();vs={elo:e,color:c==='w'?'b':'w'};flip=c==='b';newGame()};
+ $('bGo').onclick=()=>{setSpd($('bSp').value);const e=clamp(n.value);let c=$('bC').value;if(c==='r')c=Math.random()<.5?'w':'b';closeModal();vs={elo:e,color:c==='w'?'b':'w'};flip=c==='b';newGame()};
  $('bPP').onclick=()=>{closeModal();vs=null;flip=false;newGame()}};
 
 /* ===== 14d. MENU INICIAL ===== */
@@ -952,7 +954,7 @@ recordGame=function(text,kind,winner){if(replay||!hist.length)return;
  if(vs){rec.color=color;rec.botElo=Math.round(vs.elo)}
  const loc={...rec,at:Date.now()};
  if(vs&&(dev||rk&&!help)){const me=rating(d,cat),sc=winner?(winner===color?1:0):.5;
-  const E=1/(1+10**((vs.elo-me)/400)),dl=sc===0?-Math.max(20,Math.round(48*E)):Math.round(32*(sc-E)),nv=Math.max(100,me+dl);d.r[cat]=nv;loc.delta=nv-me; /* derrota pesa 1,5x e nunca custa menos de 20 pontos */
+  const E=1/(1+10**((vs.elo-me)/400)),dl=sc===0?-Math.max(20,Math.round(48*E)):Math.round(32*(sc-E)),nv=Math.max(100,me+dl);d.r[cat]=nv;loc.delta=nv-me;window.tagCheck&&tagCheck(d,nv); /* derrota pesa 1,5x e nunca custa menos de 20 pontos */
   setTimeout(()=>toast(`Elo ${CAT_N[cat]}: ${me} → ${nv}`),1200)}
  d.h.unshift(loc);d.h=d.h.slice(0,100);store(d);
  const C=cl();if(C&&C.user&&C.profile)C.saveGame(rec).catch(e=>toast('Salvo só neste navegador. Erro na nuvem: '+e.message,'err'))};
@@ -968,7 +970,7 @@ showProfile=function(){const d=load(),C=cl(),name=C&&C.profile?C.profile.usernam
  $('md').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>open_(d.h[b.dataset.g]))};
 function mode(ranked){const d=load();let tc='600+0';
  const T={Bullet:['60+0','60+1','120+1'],Blitz:['180+0','180+2','300+0','300+3'],'Rápida':['600+0','600+1','900+10','1800+0']};
- const lb=v=>{const[a,b]=v.split('+');return a/60+(+b?' | '+b:' min')};
+ const lb=tcLabel;
  modal(`<h2>${ranked?'Competitiva':'Sem classificação'}</h2>${Object.entries(T).map(([n,l])=>`<h3>${n}</h3><div class="tg">${l.map(v=>`<button data-t="${v}" class="${v===tc?'on':''}">${lb(v)}</button>`).join('')}</div>`).join('')}
  <div class="row"><label for="mE">Elo do Stockfish (100 a 3200)</label><input id="mE" type="number" min="100" max="3200" value="${rating(d,'rapid')}"></div>
  <div class="ctl"><button class="pri" id="mGo">Jogar</button><button id="mOk">Fechar</button></div>`);
@@ -1096,13 +1098,13 @@ const CATS=['bullet','blitz','rapid','classical'];
 const chips=(name,list,cur)=>`<div class="tg" data-n="${name}">${list.map(([v,t])=>`<button data-v="${v}" class="${v===cur?'on':''}">${t}</button>`).join('')}</div>`;
 function setup(kind){const sel={tc:'600+0',c:'r'},bot=kind!=='friend',ranked=kind==='rank';
  const T=['60+0','60+1','120+1','180+0','180+2','300+0','300+3','600+0','600+1','900+10','1800+0','3600+0'].concat(ranked?[]:['0+0']);
- const lb=v=>{const[a,b]=v.split('+');return+a?a/60+(+b?' | '+b:' min'):'Sem relógio'};
+ const lb=tcLabel;
  page(`<h1>${{rank:'Competitiva',casual:'Sem classificação',friend:'Jogar com um amigo'}[kind]}</h1><div class="bx"><h3>Tempo</h3>${chips('tc',T.map(v=>[v,lb(v)]),sel.tc)}
  ${bot?`<h3>Elo do Stockfish: <output id="eo"></output></h3><input id="el" type="range" min="100" max="3200" step="50" value="${rating(load(),'rapid')}"><h3>Suas peças</h3>${chips('c',[['w','Brancas'],['b','Pretas'],['r','Aleatório']],'r')}`:''}
  <button class="pri" id="go">Jogar</button></div>`);
  if(bot){const u=()=>q('#eo').textContent=q('#el').value;q('#el').oninput=u;u()}
  qa('.tg button',b=>b.onclick=()=>{sel[b.parentNode.dataset.n]=b.dataset.v;[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b))});
- q('#go').onclick=()=>{const t=$('tc'),e=bot?+q('#el').value:0,c=ranked||sel.c==='r'?(Math.random()<.5?'w':'b'):sel.c;
+ q('#go').onclick=()=>{if(bot&&sel.sp)setSpd(sel.sp);const t=$('tc'),e=bot?+q('#el').value:0,c=ranked||sel.c==='r'?(Math.random()<.5?'w':'b'):sel.c;
   if(![...t.options].some(o=>o.value===sel.tc))t.add(new Option(lb(sel.tc),sel.tc));t.value=sel.tc;rk=ranked;pg.hidden=true;vs=bot?{elo:e,color:c==='w'?'b':'w'}:null;flip=bot&&c==='b';newGame()}}
 mode=r=>setup(r?'rank':'casual');$('bBot').onclick=()=>setup('casual');$('cFriend').onclick=()=>setup('friend');
 showProfile=async function(tab='geral'){const C=cl(),P=C&&C.profile,id=uid(),d=load(),name=P?P.username:'Convidado';
@@ -1118,7 +1120,7 @@ showProfile=async function(tab='geral'){const C=cl(),P=C&&C.profile,id=uid(),d=l
  qa('[data-tb]',b=>b.onclick=()=>showProfile(b.dataset.tb));qa('[data-g]',b=>b.onclick=()=>{pg.hidden=true;open_(d.h[b.dataset.g])})};
 showRank=function(cat='rapid'){const C=cl(),me={username:C&&C.profile?C.profile.username:'Você',r:{[cat]:rating(load(),cat)},me:1};
  const L=[...(window.TEST_PLAYERS||[]),me].sort((a,b)=>b.r[cat]-a.r[cat]),pos=L.indexOf(me)+1;
- page(`<h1>Ranking</h1>${chips('k',CATS.map(c=>[c,CAT_N[c]]),cat)}<div class="bx"><p>Sua posição: <b>${pos}º</b> de ${L.length}</p><table class="tbl">${L.map((x,i)=>`<tr${x.me?' class="r1"':''}><td>${i+1}</td><td>${titleOf(x.r[cat])!=='Iniciante'?`<b style="background:#7c2929;border-radius:3px;padding:0 4px">${titleOf(x.r[cat])}</b> `:''}${esc(x.username)} ${x.country?String.fromCodePoint(...[...x.country].map(c=>127397+c.charCodeAt())):''}${x.name?`<br><small class="mut">${esc(x.name)}</small>`:''}</td><td>${x.r[cat]}</td></tr>`).join('')}</table><small class="mut">O ranking inclui jogadores simulados.</small></div>`);
+ page(`<h1>Ranking</h1>${chips('k',CATS.map(c=>[c,CAT_N[c]]),cat)}<div class="bx"><p>Sua posição: <b>${pos}º</b> de ${L.length}</p><table class="tbl">${L.map((x,i)=>`<tr${x.me?' class="r1"':''}><td>${i+1}</td><td>${tagHTML(x.me?Math.max(x.r[cat],myPeak()):x.r[cat])} ${esc(x.username)} ${x.country?String.fromCodePoint(...[...x.country].map(c=>127397+c.charCodeAt())):''}${x.name?`<br><small class="mut">${esc(x.name)}</small>`:''}</td><td>${x.r[cat]}</td></tr>`).join('')}</table><small class="mut">O ranking inclui jogadores simulados.</small></div>`);
  qa('[data-v]',b=>b.onclick=()=>showRank(b.dataset.v))};
 const bgi=async()=>{const u=await idb('bgimg');document.body.style.background=u?`url(${u}) center/cover fixed`:''};bgi();
 function settings(){const sw=(k,t)=>`<label><input type="checkbox" data-k="${k}" ${cfg[k]?'checked':''}> ${t}</label><br>`;
@@ -1141,8 +1143,9 @@ $('gate').insertAdjacentHTML('beforeend',`<div class="mq top"><span>${'Xeque-mat
 </script>
 <script>
 /* ===== TÍTULOS, FEEDBACK DE LANCES, VISUAL E TEMAS ===== */
-const titleOf=r=>r>=2500?'GM':r>=2400?'IM':r>=2300?'FM':r>=2200?'CM':r>=2000?'Especialista':r>=1800?'Classe A':r>=1600?'Classe B':r>=1400?'Classe C':r>=1200?'Classe D':'Iniciante';
+const titleOf=r=>r>=2600?'GM':r>=2500?'IM':r>=2400?'FM':r>=2300?'CM':r>=2000?'Especialista':r>=1800?'Classe A':r>=1600?'Classe B':r>=1400?'Classe C':r>=1200?'Classe D':'Iniciante';
 let ui={};try{ui=JSON.parse(localStorage.getItem('pc.ui'))||{}}catch(e){}
+if(ui.fb===undefined)ui.fb=true;
 const uiSave=()=>{localStorage.setItem('pc.ui',JSON.stringify(ui));theme()};
 function theme(){const set=(el,k,v)=>v?el.style.setProperty(k,v):el.style.removeProperty(k);
  for(const k of['bg','panel','acc'])set(document.body,'--'+k,ui[k]);set(board,'--l',ui.l);set(board,'--d',ui.d)}
@@ -1157,37 +1160,33 @@ const VAL={p:1,n:3,b:3,r:5,q:9,k:99};let lossPrev=0;
 function seeVal(s,sq){const t=s.b[sq];if(!t)return 0;let best=0;for(const m of gen(s)){if(m.t!==sq)continue;const v=VAL[t.toLowerCase()]-seeVal(apply(s,m),sq);if(v>best)best=v}return best}
 function brilho(a,b,m,antes,depois,loss){const pc=a.b[m.f].toLowerCase();if(pc==='p'||pc==='k'||loss>1.5||antes>=70||depois<50)return false;
  const cap=a.b[m.t],ganho=cap?VAL[cap.toLowerCase()]:0;return seeVal(b,m.t)-ganho>=3}
-async function judge(a,b,m,g){const x=await evalPos(a,14),y=await evalPos(b,14);if(!x||!y||g!==gid||S!==b)return;
- const W=a.turn==='w',loss=W?wp(x.w)-wp(y.w):wp(y.w)-wp(x.w),best=uciOf(m)===x.best,pc=a.b[m.f].toLowerCase(),cap=a.b[m.t];
- const sac=brilho(a,b,m,W?wp(x.w):100-wp(x.w),W?wp(y.w):100-wp(y.w),loss);
- const k=loss<2&&sac?'bri':best&&lossPrev>=10?'gre':best?'best':loss<2?'exc':loss<5?'good':loss<8?'dub':loss<12?'ina':loss<20?'mis':'blu';lossPrev=loss;
- const[t,c,n]=FB[k],{r,c:col}=disp(m.t);badge.innerHTML=t;badge.title=n;badge.className=k==='bri'?'bri'+(col>5?' esq':''):'';badge.style.cssText=`left:${col*12.5+8}%;top:${r*12.5-1}%;background:${c}`;board.append(badge);say(`${n}${best?'':' · melhor era '+(x.best||'')}`)}
-const mv1=doMove;doMove=function(m){const a=S;badge.remove();mv1(m);if(ui.fb&&!replay&&(!rk||cheat()))judge(a,S,m,gid)};
+async function judge(a,b,m,g){return window.fbJudge(a,b,m,g)}
+const mv1=doMove;doMove=function(m){const a=S;badge.remove();mv1(m);if(ui.fb!==false&&!replay&&(!rk||cheat())){if(!vs||a.turn!==vs.color)window.fbP=judge(a,S,m,gid);else fbPrefetch(S)}};
 /* cartão do oponente e botões como no modelo */
 const bub=document.createElement('div');bub.className='bub';$('status').before(bub);
 const say=t=>{bub.innerHTML=`<span>${vs?'<svg class="i"><use href="#i-bot"/></svg>':'<svg class="i"><use href="#i-users"/></svg>'}</span><p>${esc(t)}</p>`};
-const co1=renderCo;renderCo=function(){co1();if(!hist.length){badge.remove();lossPrev=0;say(vs?`Stockfish ${vs.elo} (${titleOf(vs.elo)}). Boa partida!`:'Partida a dois. Boa sorte!')}};
+const co1=renderCo;renderCo=function(){co1();if(!hist.length){badge.remove();lossPrev=0;fbPrefetch(S);say(vs?`Stockfish ${vs.elo} (${titleOf(vs.elo)}). Boa partida!`:'Partida a dois. Boa sorte!')}};
 const undo=document.createElement('button');undo.innerHTML='<svg class="i"><use href="#i-undo"/></svg><span>Voltar</span>';$('bRes').after(undo,$('bHint'));$('bHint').innerHTML='<svg class="i"><use href="#i-bulb"/></svg><span>Dica</span>';
 undo.onclick=()=>{if(over||rv||!vs||rk||S.turn===vs.color||hist.length<2){toast('Só dá para voltar na sua vez, em partida sem classificação contra o Stockfish.');return}
  for(let i=0;i<2;i++){seen[key(S)]--;st.pop();mv.pop();hist.pop();S=st[st.length-1]}help=true;const z=mv[mv.length-1];last=z?{f:z.f,t:z.t}:null;sel=-1;lg=[];badge.remove();drawArrow(null);drawPieces(S);renderHL();renderMoves();setStatus('Lance desfeito')};
 /* telas de modo */
 setup=function(kind){const sel={tc:'600+0',c:'r'},bot=kind!=='friend',ranked=kind==='rank';
- const lb=v=>{const[a,b]=v.split('+');return+a?a/60+(+b?' | '+b:' min'):'Sem relógio'};
- const T={'<svg class="i"><use href="#i-zap"/></svg> Bullet':['60+0','60+1','120+1'],'<svg class="i"><use href="#i-fire"/></svg> Blitz':['180+0','180+2','300+0','300+3'],'<svg class="i"><use href="#i-clock"/></svg> Rápida':['600+0','600+1','900+10','1800+0'],'<svg class="i"><use href="#i-pawn"/></svg> Outras':ranked?['3600+0']:['3600+0','0+0']};
+ const lb=tcLabel;
+ const T=tcGroupsFor(ranked);
  const[ic,nm]={rank:['<svg class="i"><use href="#i-trophy"/></svg>','Competitiva'],casual:['<svg class="i"><use href="#i-bot"/></svg>','Jogar com bots'],friend:['<svg class="i"><use href="#i-hand"/></svg>','Jogar com um amigo']}[kind];
  page(`<div class="play"><div class="prev">${mini('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')}</div><div class="bx"><h2 class="ct">${ic} ${nm}</h2><div class="bub"><span><svg class="i"><use href="#i-pawn"/></svg></span><p id="tx"></p></div>
  ${Object.entries(T).map(([n,l])=>`<h3>${n}</h3><div class="tg" data-n="tc">${l.map(v=>`<button data-v="${v}" class="${v===sel.tc?'on':''}">${lb(v)}</button>`).join('')}</div>`).join('')}
- ${bot?`<h3>Força do Stockfish</h3><input id="el" type="range" min="100" max="3200" step="50" value="${rating(load(),'rapid')}"><h3>Suas peças</h3>${chips('c',[['w','Brancas'],['b','Pretas'],['r','Aleatório']],'r')}`:''}<button class="pri big" id="go">Jogar</button></div></div>`);
+ ${bot?`<h3>Força do Stockfish</h3><input id="el" type="range" min="100" max="3200" step="50" value="${rating(load(),'rapid')}"><h3>Suas peças</h3>${chips('c',[['w','Brancas'],['b','Pretas'],['r','Aleatório']],'r')}<h3>Velocidade do Stockfish</h3>${chips('sp',BSP.map(x=>[x.id,x.n]),getSpd().id)}<small class="mut">Mais rápido: o Stockfish pensa menos tempo em cada lance.</small>`:''}<button class="pri big" id="go">Jogar</button></div></div>`);
  const u=()=>q('#tx').textContent=bot?`Stockfish ${q('#el').value} · ${titleOf(+q('#el').value)}`:'Chame seu amigo e escolha o tempo.';if(bot)q('#el').oninput=u;u();
  qa('.tg button',b=>b.onclick=()=>{const n=b.parentNode.dataset.n;sel[n]=b.dataset.v;qa(`[data-n="${n}"] button`,x=>x.classList.toggle('on',x===b))});
- q('#go').onclick=()=>{const t=$('tc'),e=bot?+q('#el').value:0,c=ranked||sel.c==='r'?(Math.random()<.5?'w':'b'):sel.c;
+ q('#go').onclick=()=>{if(bot&&sel.sp)setSpd(sel.sp);const t=$('tc'),e=bot?+q('#el').value:0,c=ranked||sel.c==='r'?(Math.random()<.5?'w':'b'):sel.c;
   if(![...t.options].some(o=>o.value===sel.tc))t.add(new Option(lb(sel.tc),sel.tc));t.value=sel.tc;rk=ranked;pg.hidden=true;vs=bot?{elo:e,color:c==='w'?'b':'w'}:null;flip=bot&&c==='b';newGame()}};
 /* configurações extras */
 const s0=settings;settings=function(){s0();const P={Clássico:{},Floresta:{bg:'#16261d',panel:'#1d3326',l:'#e3ecd3',d:'#6f8a78'},Oceano:{bg:'#14202e',panel:'#1b2b3d',acc:'#3b8fd4',l:'#dee3e6',d:'#5d87a8'},Roxo:{bg:'#1f1830',panel:'#2a2140',acc:'#8e63d6',l:'#e8e0f0',d:'#8a6fb0'},Madeira:{bg:'#2b2018',panel:'#3a2c21',acc:'#c2894b',l:'#f0d9b5',d:'#b58863'}};
  q('.pw').insertAdjacentHTML('beforeend',`<div class="bx"><h3>Temas</h3><div class="tg">${Object.keys(P).map(n=>`<button data-th="${n}">${n}</button>`).join('')}</div>
  ${[['bg','Fundo','#302e2b'],['panel','Painéis','#262421'],['acc','Destaque','#81b64c'],['l','Casas claras','#ebecd0'],['d','Casas escuras','#739552']].map(([k,t,v])=>`<label><input type="color" data-u="${k}" value="${ui[k]||v}"> ${t}</label><br>`).join('')}
- <h3>Feedback de lance</h3><label><input type="checkbox" id="fbx" ${ui.fb?'checked':''}> Avaliar cada lance (desligado na competitiva)</label></div>`);
- qa('[data-th]',b=>b.onclick=()=>{ui={fb:ui.fb,...P[b.dataset.th]};uiSave();settings()});qa('[data-u]',i=>i.oninput=()=>{ui[i.dataset.u]=i.value;uiSave()});q('#fbx').onchange=e=>{ui.fb=e.target.checked;uiSave();if(!ui.fb)badge.remove()}};
+ <h3>Velocidade do Stockfish</h3><select id="spdx">${BSP.map(x=>`<option value="${x.id}"${x.id===getSpd().id?' selected':''}>${x.n}</option>`).join('')}</select><h3>Feedback de lance</h3><label><input type="checkbox" id="fbx" ${ui.fb?'checked':''}> Avaliar cada lance (desligado na competitiva)</label></div>`);
+ qa('[data-th]',b=>b.onclick=()=>{ui={fb:ui.fb,...P[b.dataset.th]};uiSave();settings()});qa('[data-u]',i=>i.oninput=()=>{ui[i.dataset.u]=i.value;uiSave()});q('#spdx').onchange=e=>setSpd(e.target.value);q('#fbx').onchange=e=>{ui.fb=e.target.checked;uiSave();if(!ui.fb)badge.remove()}};
 $('bSet').onclick=()=>settings();
 document.querySelectorAll('nav .sub button').forEach(b=>{const i={Sem:'<svg class="i"><use href="#i-bot"/></svg>',Competitiva:'<svg class="i"><use href="#i-trophy"/></svg>',Ranking:'<svg class="i"><use href="#i-chart"/></svg>',Contra:'<svg class="i"><use href="#i-pawn"/></svg>',Com:'<svg class="i"><use href="#i-hand"/></svg>',Meu:'<svg class="i"><use href="#i-user"/></svg>',Histórico:'<svg class="i"><use href="#i-folder"/></svg>',Partidas:'<svg class="i"><use href="#i-folder"/></svg>'}[b.textContent.split(' ')[0]];if(i)b.insertAdjacentHTML('afterbegin',i+' ')});
 </script>
@@ -1660,8 +1659,8 @@ const css=document.createElement('style');css.textContent='.cc{display:inline-bl
 const s0=setup;
 setup=function(kind){
  if(kind!=='rank'&&kind!=='casual')return s0(kind);
- const ranked=kind==='rank',sel={tc:'600+0',c:'r'},T=['60+0','60+1','120+1','180+0','180+2','300+0','300+3','600+0','600+1','900+10','1800+0'],
- lb=v=>{const[a,b]=v.split('+');return a/60+(+b?' | '+b:' min')};
+ const ranked=kind==='rank',sel={tc:'600+0',c:'r'},T=TC_LIST.slice(),
+ lb=tcLabel;
  page(`<h1>${ranked?'Competitiva':'Sem classificação'}</h1><div class="bx"><h3>Tempo</h3>${chips('tc',T.map(v=>[v,lb(v)]),sel.tc)}${ranked?'':`<h3>Suas peças</h3>${chips('c',[['w','Brancas'],['b','Pretas'],['r','Aleatório']],'r')}`}
  <p class="mut">Você será pareado com um jogador do seu nível.${ranked?' A partida altera o seu Elo.':' A partida não altera o seu Elo.'}</p><button class="pri" id="go">Buscar partida</button>
  <p><button id="eng">Treinar contra o Stockfish (escolher Elo)</button></p></div>`);
@@ -3041,5 +3040,180 @@ new ResizeObserver(snap).observe(st);window.addEventListener('resize',snap);snap
 @keyframes ppick{from{opacity:0;transform:scaleY(.6)}}
 body[data-anim=off] #promoPick,body[data-anim=off] #promoBk{animation:none}
 </style>
+<style>
+/* ===== PATCH VISUAL: mais bonito, menus interativos, tags e análise ao vivo ===== */
+:root{--ease:cubic-bezier(.2,.8,.2,1)}
+body{background:radial-gradient(1100px 560px at 85% -8%,rgba(129,182,76,.09),transparent 60%),radial-gradient(900px 520px at -8% 108%,rgba(76,144,220,.08),transparent 60%),var(--bg);background-attachment:fixed}
+::selection{background:rgba(129,182,76,.35)}
+*{scrollbar-width:thin;scrollbar-color:#4a4743 transparent}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#4a4743;border-radius:9px;border:2px solid transparent;background-clip:content-box}::-webkit-scrollbar-thumb:hover{background:#625e59;background-clip:content-box;border:2px solid transparent}
+button{transition:transform .16s var(--ease),background-color .2s,border-color .2s,box-shadow .2s,color .2s}
+button:active:not(:disabled){transform:scale(.965)}
+button.pri{background-image:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0));box-shadow:0 4px 14px rgba(129,182,76,.25)}
+button.pri:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 22px rgba(129,182,76,.38)}
+.card,.tg button,button.pri,.tools button,.fly button,.mf button,#an button{position:relative;overflow:hidden}
+.rip{position:absolute;border-radius:50%;pointer-events:none;background:rgba(255,255,255,.26);transform:scale(0);animation:rip .6s var(--ease) forwards}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes flyIn{from{opacity:0;transform:translateX(-10px) scale(.98)}to{opacity:1;transform:none}}
+/* menu inicial */
+#menu .cards .card{animation:rise .5s var(--ease) both;transition:transform .25s var(--ease),box-shadow .25s,border-color .25s,background-color .25s}
+#menu .cards .card:nth-child(1){animation-delay:.03s}#menu .cards .card:nth-child(2){animation-delay:.08s}#menu .cards .card:nth-child(3){animation-delay:.13s}#menu .cards .card:nth-child(4){animation-delay:.18s}#menu .cards .card:nth-child(5){animation-delay:.23s}#menu .cards .card:nth-child(6){animation-delay:.28s}
+#menu .card:hover:not(:disabled){transform:translateY(-3px);border-color:var(--acc);box-shadow:0 14px 30px rgba(0,0,0,.35),0 0 0 1px rgba(129,182,76,.35)}
+#menu .card:hover .go{transform:translateX(6px);color:var(--acc2)}
+#menu .card .go,#menu .card .ic{transition:transform .25s var(--ease),color .2s,background-color .2s}
+#menu .card:hover .ic{transform:scale(1.12) rotate(-6deg)}
+#menu .card.main{background-image:linear-gradient(135deg,rgba(129,182,76,.16),rgba(129,182,76,0) 60%)}
+#menu .mf button:hover{transform:translateY(-2px)}
+/* barra lateral e menus flutuantes */
+@media(hover:hover) and (min-width:901px){nav button{transition:transform .2s var(--ease),background-color .2s,color .2s}nav button:hover:not(.on){transform:translateX(4px);background:rgba(255,255,255,.05)}nav button:hover .i{transform:scale(1.12)}}
+nav button .i{transition:transform .2s var(--ease)}
+nav button.on{background:linear-gradient(90deg,rgba(129,182,76,.24),rgba(129,182,76,.06))}
+.fly{animation:flyIn .22s var(--ease);background:rgba(29,27,25,.94);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.06)}
+.fly button{animation:rise .28s var(--ease) both;transition:transform .18s var(--ease),background-color .18s,color .18s}
+.fly button:nth-of-type(1){animation-delay:.02s}.fly button:nth-of-type(2){animation-delay:.05s}.fly button:nth-of-type(3){animation-delay:.08s}.fly button:nth-of-type(4){animation-delay:.11s}.fly button:nth-of-type(5){animation-delay:.14s}.fly button:nth-of-type(6){animation-delay:.17s}.fly button:nth-of-type(7){animation-delay:.2s}.fly button:nth-of-type(8){animation-delay:.23s}.fly button:nth-of-type(9){animation-delay:.26s}
+.fly button:hover{transform:translateX(5px);background:rgba(129,182,76,.14)!important;color:#fff}
+.fly button .i,.fly button svg{transition:transform .2s var(--ease)}.fly button:hover .i,.fly button:hover svg{transform:scale(1.18)}
+/* janelas, painéis, avisos */
+.md{animation:pop .3s var(--ease);box-shadow:0 30px 80px rgba(0,0,0,.55)}
+#ov{backdrop-filter:blur(5px)}
+.bx{border:1px solid rgba(255,255,255,.05);box-shadow:0 10px 28px rgba(0,0,0,.2)}
+.tg button{transition:transform .16s var(--ease),background-color .2s,box-shadow .2s}.tg button:hover{transform:translateY(-2px)}.tg button.on{box-shadow:0 4px 14px rgba(129,182,76,.3)}
+#toast{animation:pop .3s var(--ease)}
+.tbl tr{transition:background-color .15s}.tbl tr:hover{background:rgba(255,255,255,.04)}
+/* tabuleiro */
+#ebw{transition:height .6s var(--ease)}
+#fbk{animation:fbpop .3s var(--ease);box-shadow:0 3px 10px rgba(0,0,0,.45)}
+@keyframes fbpop{0%{transform:scale(.2);opacity:0}60%{transform:scale(1.28);opacity:1}100%{transform:scale(1)}}
+#moves .cur{transition:background-color .2s}
+#moves li.fut{display:none}
+/* análise ao vivo */
+body.lvh #rvG{visibility:hidden}
+#aLive{display:inline-flex;align-items:center;gap:7px;font-weight:800;letter-spacing:.03em}
+#aLive .lvd{width:9px;height:9px;border-radius:50%;background:#7a7773;display:inline-block}
+#aLive.on{background:rgba(229,101,91,.16);border-color:rgba(229,101,91,.5);color:#ffb3ad}
+#aLive.on .lvd{background:#e5655b}
+#aLive.pl .lvd{animation:lvp 1.2s ease-in-out infinite}
+@keyframes lvp{0%,100%{box-shadow:0 0 0 0 rgba(229,101,91,.7)}60%{box-shadow:0 0 0 7px rgba(229,101,91,0)}}
+#aSpd{min-width:46px;font-weight:800}
+.pc.pouso{animation:pouso .28s var(--ease)}
+/* títulos */
+.gtag{display:inline-flex;align-items:center;justify-content:center;min-width:26px;padding:1px 7px;border-radius:6px;font-weight:800;font-size:11px;line-height:1.55;letter-spacing:.07em;color:#fff;vertical-align:middle;background:var(--tg);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 2px 8px var(--tgs);text-shadow:0 1px 0 rgba(0,0,0,.35);position:relative;overflow:hidden}
+.gtag.tcm{--tg:linear-gradient(135deg,#46b877,#2a8556);--tgs:rgba(70,184,119,.45)}
+.gtag.tfm{--tg:linear-gradient(135deg,#59a4f0,#2f6fc0);--tgs:rgba(89,164,240,.45)}
+.gtag.tim{--tg:linear-gradient(135deg,#b389f5,#7447c9);--tgs:rgba(179,137,245,.5)}
+.gtag.tgm{--tg:linear-gradient(135deg,#ffe07a,#f0a030 55%,#d4502c);--tgs:rgba(255,190,70,.6);color:#2b1700;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.gtag.tgm::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.65) 50%,transparent 65%);transform:translateX(-120%);animation:shim 2.8s ease-in-out infinite}
+@keyframes shim{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.gtag.big{font-size:15px;padding:3px 13px;border-radius:9px}
+#tgBox .tgr{display:flex;align-items:center;gap:10px;padding:6px 0;opacity:.45}#tgBox .tgr.on{opacity:1}#tgBox .tgr span{flex:1;font-weight:700}#tgBox .tgr small{color:var(--mut)}
+.tgp{height:8px;border-radius:8px;background:var(--raise);margin:10px 0 6px;overflow:hidden}.tgp i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .8s var(--ease)}
+.tgm{text-align:center}.tgm-b{margin:6px 0 10px;animation:fbpop .6s var(--ease)}.tgm-b .gtag{font-size:34px;padding:8px 30px;border-radius:14px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+<script>
+/* ===== PATCH: feedback rápido, análise ao vivo, velocidade do Stockfish, títulos (CM a GM) e novos tempos ===== */
+/* ---------- tempos de partida ---------- */
+const TC_LIST=['30+0','30+1','60+0','60+1','120+1','180+0','180+2','300+0','300+3','300+5','600+0','600+5','900+10','1200+0','1800+0','1800+20','2700+15','3600+0','5400+30'];
+const tcLabel=v=>{const[a,b]=String(v).split('+').map(Number),mm=x=>String(x/60).replace('.',',');if(!a)return'Sem relógio';return b?(a<60?a+' s':mm(a))+' | '+b:(a<60?a+' s':mm(a)+' min')};
+const TC_GROUPS=(()=>{const g=[['Bullet','zap',[]],['Blitz','fire',[]],['Rápida','clock',[]],['Clássica','pawn',[]]],ix={bullet:0,blitz:1,rapid:2,classical:3};for(const v of TC_LIST){const[a,b]=v.split('+').map(Number);g[ix[catOf(a,b)]][2].push(v)}return g})();
+const tcGroupsFor=ranked=>Object.fromEntries(TC_GROUPS.map(([n,i,l])=>[`<svg class="i"><use href="#i-${i}"/></svg> ${n}`,l]).concat(ranked?[]:[['<svg class="i"><use href="#i-pawn"/></svg> Outras',['0+0']]]));
+{const t=$('tc'),cur=t.value;t.innerHTML='<option value="0+0">Sem relógio</option>'+TC_GROUPS.map(([n,,l])=>`<optgroup label="${n}">${l.map(v=>`<option value="${v}">${tcLabel(v)}</option>`).join('')}</optgroup>`).join('');t.value=[...t.options].some(o=>o.value===cur)?cur:'0+0'}
+/* ---------- velocidade do Stockfish ---------- */
+const BSP=[{id:'n',n:'Normal',f:1,w:500},{id:'r',n:'Rápido',f:.35,w:220},{id:'l',n:'Relâmpago',f:.12,w:90},{id:'i',n:'Instantâneo',f:.03,w:0}];
+const getSpd=()=>{let i='n';try{i=localStorage.getItem('pc.spd')||'n'}catch(e){}return BSP.find(x=>x.id===i)||BSP[0]};
+const setSpd=i=>{try{localStorage.setItem('pc.spd',i)}catch(e){}};
+const SPD=()=>vs&&vs.fake?BSP[0]:getSpd(); // campeonatos oficiais ignoram o modo rápido
+/* ---------- motor próprio do feedback e da análise (não disputa a fila da dica) ---------- */
+const AN=Object.assign({},Eng,{w:null,p:null,cur:null,h:null,seq:0,urls:ENG_URLS,tmo:25000});
+let anQ=Promise.resolve();const anRun=(fen,go,mpv)=>{const p=anQ.then(()=>AN.go(fen,go,mpv)).catch(()=>null);anQ=p;return p};
+const FGO='depth 13 movetime 700',EC=new Map();
+async function evalFast(s,go=FGO){
+ if(!legal(s).length){const c=inCheck(s);return{w:c?(s.turn==='w'?-10000:10000):0,best:null}}
+ if(s.x||(window.getVar&&getVar()))return evalPos(s,12); // regras especiais: caminho antigo
+ const fen=toFEN(s),k=fen+'|'+go;if(EC.has(k))return EC.get(k);
+ let L=await anRun(fen,go,1);if(!L||!L[0])L=await anRun(fen,go,1);
+ if(!L||!L[0])return null;
+ const r={w:val(L[0],s.turn==='w'?1:-1),best:L[0].pv[0]};EC.set(k,r);if(EC.size>700)EC.delete(EC.keys().next().value);return r}
+window.fbPrefetch=s=>{try{if(ui.fb!==false&&!replay&&!rv)evalFast(s).catch(()=>{})}catch(e){}};
+window.fbJudge=async function(a,b,m,g){const n=hist.length;
+ const x=await evalFast(a),y=await evalFast(b);
+ if(!x||!y||g!==gid)return;
+ if(!(S===b||(hist.length<=n+1&&S.b[m.t]===b.b[m.t])))return; // o lance já saiu do tabuleiro
+ const W=a.turn==='w',loss=W?wp(x.w)-wp(y.w):wp(y.w)-wp(x.w),best=uciOf(m)===x.best;
+ const sac=brilho(a,b,m,W?wp(x.w):100-wp(x.w),W?wp(y.w):100-wp(y.w),loss);
+ const k=loss<2&&sac?'bri':best&&lossPrev>=10?'gre':best?'best':loss<2?'exc':loss<5?'good':loss<8?'dub':loss<12?'ina':loss<20?'mis':'blu';lossPrev=loss;
+ const[t,c,nm]=FB[k],{r,c:col}=disp(m.t);
+ badge.innerHTML=t;badge.title=nm;badge.className=k==='bri'?'bri'+(col>5?' esq':''):'';badge.style.cssText=`left:${col*12.5+8}%;top:${r*12.5-1}%;background:${c}`;board.append(badge);
+ let tip='';if(!best&&x.best){const mm=legal(a).find(z=>uciOf(z)===x.best);if(mm)tip=' · melhor era '+sanOf(a,mm,legal(a))}
+ say(nm+tip)};
+/* ---------- títulos: de 2300 (CM) até Grande Mestre (GM) ---------- */
+const RANK_TAGS=[{min:2300,c:'CM',n:'Candidato a Mestre'},{min:2400,c:'FM',n:'Mestre FIDE'},{min:2500,c:'IM',n:'Mestre Internacional'},{min:2600,c:'GM',n:'Grande Mestre'}];
+const tagIdx=r=>{let k=-1;RANK_TAGS.forEach((t,i)=>{if(r>=t.min)k=i});return k};
+const tagHTML=(r,big)=>{const i=tagIdx(r);if(i<0)return'';const t=RANK_TAGS[i];return`<span class="gtag t${t.c.toLowerCase()}${big?' big':''}" title="${t.n} (${t.c}), a partir de ${t.min} de Elo">${t.c}</span>`};
+const myPeak=()=>{const d=load();return Math.max(d.pk||0,...CATS.map(c=>rating(d,c)))};
+function tagModal(i){const t=RANK_TAGS[i],nx=RANK_TAGS[i+1];modal(`<div class="tgm"><div class="tgm-b">${tagHTML(t.min,true)}</div><h2>Novo título conquistado!</h2><p>Você chegou a <b>${t.min}</b> de Elo e agora é <b>${t.n} (${t.c})</b>.</p>${nx?`<p class="mut">Próximo título: <b>${nx.c}</b> aos ${nx.min} de Elo.</p>`:'<p class="mut">Você alcançou o título máximo. Parabéns, Grande Mestre!</p>'}<div class="ctl"><button class="pri" id="tgOk">Continuar</button></div></div>`);$('tgOk').onclick=closeModal}
+window.tagCheck=(d,nv)=>{const old=d.pk||0,pk=Math.max(old,nv,...CATS.map(c=>d.r[c]||0));d.pk=pk;const i=tagIdx(pk);if(i>tagIdx(old)){d.tg=i;setTimeout(()=>tagModal(i),1800)}};
+function profTag(){const h=pg.querySelector('.pfn h1');if(!h)return;const pk=myPeak();
+ if(!h.querySelector('.gtag')&&tagIdx(pk)>=0)h.insertAdjacentHTML('beforeend',' '+tagHTML(pk,true));
+ const side=pg.querySelector('.pfs');if(side&&!$('tgBox')){const i=tagIdx(pk),nx=RANK_TAGS[i+1],d=load(),cur=Math.max(...CATS.map(c=>rating(d,c))),base=i>=0?RANK_TAGS[i].min:2000,top=nx?nx.min:base,pct=nx?Math.max(0,Math.min(100,(cur-base)/(top-base)*100)):100;
+  side.insertAdjacentHTML('afterbegin',`<div class="bx" id="tgBox"><h3>Títulos</h3>${RANK_TAGS.map((x,j)=>`<div class="tgr${j<=i?' on':''}">${tagHTML(x.min)}<span>${x.n}</span><small>${x.min}+</small></div>`).join('')}<div class="tgp"><i style="width:${pct}%"></i></div><small class="mut">${nx?`Próximo: ${nx.c} em ${nx.min} (faltam ${Math.max(0,nx.min-cur)} de Elo)`:'Título máximo alcançado'}</small></div>`)}}
+new MutationObserver(()=>{try{profTag()}catch(e){}}).observe(pg,{childList:true,subtree:true});
+{const tagNames=()=>{for(const id of['nTop','nBot']){const el=$(id);if(!el||el.querySelector('.gtag'))continue;const tx=el.textContent.trim(),r=(tx.match(/Stockfish (\d+)/)||tx.match(/\((\d{3,4})\)/)||[])[1],C=cl(),P=C&&C.profile,v=r?+r:(tx==='Você'||(P&&tx===P.username))?myPeak():0;if(tagIdx(v)>=0)el.insertAdjacentHTML('beforeend',' '+tagHTML(v))}};
+ for(const id of['nTop','nBot'])new MutationObserver(tagNames).observe($(id),{childList:true,characterData:true,subtree:true})}
+/* ---------- análise "ao vivo": a partida é reproduzida lance a lance, com animação, som e ícones ---------- */
+const SPDS=[.5,1,2,4],lvDelay=t=>1100/(t.spd||1);
+function setPlayBtn(on){const b=$('aPlay'),l=$('aLive');if(b)b.textContent=on?'❚❚':'▶';if(l)l.classList.toggle('pl',!!on)}
+function pauseLive(){if(!rv)return;rv.play=false;clearTimeout(rv.tm);setPlayBtn(false)}
+function animStep(i){
+ const m=mv[i-1],A=st[i-1],B=st[i];
+ if(!m||!rv||rv.i!==i-1||A.x||B.x||!els[m.f]){showPos(i);return}
+ const W=A.turn==='w',capSq=m.e?m.t+(W?8:-8):m.t,cap=A.b[capSq],el=els[m.f];els[m.f]=null;
+ if(cap){const ce=els[capSq];els[capSq]=null;if(ce){ce.classList.add('cap');setTimeout(()=>ce.remove(),cfg.anim?230:0);burst(capSq)}}
+ els[m.t]=el;place(el,m.t);if(cfg.anim){el.classList.remove('pouso');void el.offsetWidth;el.classList.add('pouso')}
+ if(m.c){const re=els[m.c[0]];els[m.c[0]]=null;els[m.c[1]]=re;if(re)place(re,m.c[1])}
+ if(m.p){el.dataset.p=W?m.p.toUpperCase():m.p;setTimeout(()=>glyphize(el),cfg.anim?160:0)}
+ rv.i=i;marks=[];sel=-1;lg=[];last={f:m.f,t:m.t};
+ const chk=inCheck(B),fim=!legal(B).length;let ev=cap?'capture':'move';if(m.c)ev='castle';if(m.p)ev='promotion';if(chk)ev='check';if(chk&&fim)ev='checkmate';
+ snd(ev);renderHL();renderMoves();updateBar();drawArrow(null);$('aLines').innerHTML=''}
+function liveTick(tok){if(rv!==tok||!tok.play)return;
+ if(tok.i>=mv.length){pauseLive();tok.hide=false;document.body.classList.remove('lvh');$('aLive')&&$('aLive').classList.remove('on');renderMoves();if(tok.done)liveAnalyze();return}
+ const nx=tok.i+1;
+ if(tok.ev[nx]==null&&!tok.done){tok.tm=setTimeout(()=>liveTick(tok),150);return} // espera a análise do lance: o ícone aparece junto com ele
+ animStep(nx);tok.tm=setTimeout(()=>liveTick(tok),lvDelay(tok)+(/[+#]/.test(hist[nx-1]||'')?250:0))}
+function startLive(tok){tok.play=true;setPlayBtn(true);liveTick(tok)}
+const rm2=renderMoves;renderMoves=function(){rm2();if(rv&&rv.hide)$('moves').querySelectorAll('li[data-i]').forEach(li=>li.classList.toggle('fut',+li.dataset.i>rv.i))};
+startReview=async function(){
+ if(liveRated||rv||(vs&&!over))return;
+ if(!mv.length){setStatus('Jogue ao menos um lance para analisar.');return}
+ const tok=rv={i:0,ev:[],best:[],cls:[],done:false,live:true,hide:true,play:false,spd:1};
+ document.body.classList.add('rv','lvh');$('an').hidden=false;$('aSum').innerHTML='';
+ if($('aSpd'))$('aSpd').textContent='1x';if($('aLive'))$('aLive').classList.add('on');
+ showPos(0);$('aProg').textContent='Carregando o Stockfish…';
+ try{await AN.init()}catch(e){$('aProg').textContent=ENG_ERR;return}
+ if(rv!==tok)return;
+ setTimeout(()=>{if(rv===tok&&!tok.play&&tok.i===0)startLive(tok)},500);
+ for(let i=0;i<st.length;i++){if(rv!==tok)return;$('aProg').textContent=`Ao vivo · analisando posição ${i}/${mv.length}…`;
+  const r=await evalFast(st[i]);if(rv!==tok)return;const rr=r||{w:i?tok.ev[i-1]:0,best:null};
+  tok.ev[i]=rr.w;tok.best[i]=rr.best;
+  if(i>0)tok.cls[i]=clsIdx(uciOf(mv[i-1])===tok.best[i-1],tok.ev[i-1],rr.w,st[i-1].turn==='w');
+  if(i===tok.i)updateBar();renderMoves()}
+ tok.done=true;$('aProg').textContent='Análise concluída (Stockfish 19 Lite, profundidade 13 por lance).';summary();if(!tok.play)liveAnalyze()};
+{const ex0=exitReview;exitReview=function(){if(rv){clearTimeout(rv.tm);rv.play=false}setPlayBtn(false);document.body.classList.remove('lvh');AN.stop();ex0()};
+ $('bAn').onclick=()=>startReview();$('aX').onclick=()=>exitReview();
+ const pb=$('aPlay'),sp=document.createElement('button'),lv=document.createElement('button');
+ pb.onclick=()=>{if(!rv)return;if(rv.play){pauseLive();if(rv.done)liveAnalyze();return}if(rv.i>=mv.length)showPos(0);startLive(rv)};
+ sp.id='aSpd';sp.textContent='1x';sp.title='Velocidade da reprodução';sp.onclick=()=>{if(!rv)return;rv.spd=SPDS[(SPDS.indexOf(rv.spd)+1)%SPDS.length];sp.textContent=rv.spd+'x'};
+ lv.id='aLive';lv.className='on';lv.title='Ao vivo: esconde os lances que ainda não aconteceram';lv.innerHTML='<i class="lvd"></i>Ao vivo';
+ lv.onclick=()=>{if(!rv)return;rv.hide=!rv.hide;lv.classList.toggle('on',rv.hide);document.body.classList.toggle('lvh',rv.hide);renderMoves()};
+ pb.after(sp);$('aL').after(lv);
+ ['aF','aP','aL'].forEach(id=>$(id).addEventListener('click',pauseLive,true));$('moves').addEventListener('click',pauseLive,true);
+ $('aN').onclick=()=>{if(!rv)return;pauseLive();if(rv.i<mv.length)animStep(rv.i+1)}}
+/* ---------- brilho nos menus: ondinha ao tocar ---------- */
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('.card,.tg button,button.pri,.tools button,.fly button,.mf button,#an button');if(!b||b.disabled)return;
+ const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height)*1.6,s=document.createElement('span');s.className='rip';s.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;b.appendChild(s);setTimeout(()=>s.remove(),620)},true);
+</script>
+
 </body>
 </html>
