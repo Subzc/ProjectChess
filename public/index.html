@@ -1205,7 +1205,7 @@ document.querySelectorAll('nav .sub button').forEach(b=>{const i={Sem:'<svg clas
 <script>
 /* ===== SUB-ABAS (fora da barra lateral), ÍCONES, FOTO E SONS ===== */
 const svg=b=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">${b}</svg>`;
-const IC={bot:svg('<rect x="3" y="4" width="18" height="13" rx="3" fill="#7fb2e5"/><circle cx="9" cy="10" r="1.6" fill="#1d3550"/><circle cx="15" cy="10" r="1.6" fill="#1d3550"/><path d="M9 13q3 2 6 0" stroke="#1d3550" fill="none"/><path d="M8 20h8" stroke="#ccc" stroke-width="2"/>'),
+const IC={zap:svg('<path d="M13 2 3 14h9l-1 8 10-12h-9z" fill="#81b64c"/>'),bot:svg('<rect x="3" y="4" width="18" height="13" rx="3" fill="#7fb2e5"/><circle cx="9" cy="10" r="1.6" fill="#1d3550"/><circle cx="15" cy="10" r="1.6" fill="#1d3550"/><path d="M9 13q3 2 6 0" stroke="#1d3550" fill="none"/><path d="M8 20h8" stroke="#ccc" stroke-width="2"/>'),
  medal:svg('<path d="M7 2h4l3 8h-4zM17 2h-4l-3 8h4z" fill="#4c9a5a"/><circle cx="12" cy="15" r="6.5" fill="#f2c94c" stroke="#c8922a" stroke-width="1.5"/>'),
  pawn:svg('<g fill="#81b64c"><circle cx="12" cy="6" r="3.5"/><path d="M8 10h8l-2 2 2.5 7h-9l2.5-7zM5 19h14v3H5z"/></g>'),
  friend:svg('<g fill="#e0a070"><circle cx="8" cy="8" r="3.5"/><path d="M2 20q0-8 6-8t6 8z"/></g><g fill="#b97a4f"><circle cx="17" cy="9" r="3"/><path d="M13 20q0-7 4-7t5 7z"/></g>'),
@@ -2203,7 +2203,7 @@ function renderNp(){const d=load(),el=$('np');
  <button class="nb" id="nRk">${I('trophy')}Competitiva</button>
  <button class="nb" disabled>${I('grad')}Jogar contra o Treinador <small>Em breve</small></button>
  <button class="nmore" id="nMo" aria-label="Mais opções">${I('chv')}</button>
- <div class="nx" id="nX"><button class="nb" id="nRn">${I('chart')}Ranking</button><button class="nb" id="nHi">${I('hist')}Histórico de partidas</button><button class="nb" id="nSu" onclick="abrirSuper()">${I('zap')}Super Chess</button><button class="nb" id="nVa">${I('dice')}Variantes</button></div>`;
+ <div class="nx" id="nX"><button class="nb" id="nRn">${I('chart')}Ranking</button><button class="nb" id="nHi">${I('hist')}Histórico de partidas</button><button class="nb" id="nSu" onclick="abrirSuper()"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>Super Chess</button><button class="nb" id="nVa">${I('dice')}Variantes</button></div>`;
  const g=id=>el.querySelector(id),sel=g('#nT');
  sel.onchange=()=>g('#nTl').textContent=lbl(sel.value);
  g('#nBk').onclick=()=>{scr=null};
@@ -3351,9 +3351,9 @@ const desc=n=>{const f_=(n.fx||'').split(' '),k_=f_[0],a_=f_[1];
  if(k_==='E')return`Dispara em até ${a_} diagonais, um inimigo em cada.`;if(n.id==='k_10')return'Protege um aliado vizinho por 2 turnos.';
  const uni={u_01:'Todas as recargas −1 turno.',u_02:'Começa com rainha e torres protegidas.',u_10:'+25% de XP no Super Chess.',u_21:'Depois de 15 turnos, recargas −1.',u_30:'Habilidades de uso único podem ser usadas 2 vezes.'};if(uni[n.id])return uni[n.id];const[k,a,m]=n.fx.split(' '),A={side:'para os lados',back:'na diagonal para trás',dfwd:'na diagonal para a frente',fwd:'para a frente',two:'2 casas em linha',charge:'3 casas à frente',adj:'1 casa em volta',diag:'na diagonal',orth:'em linha reta',knight:'como um cavalo',long:'em salto longo 3×2',camel:'em salto 3×1',orth2:'2 casas em linha',all5:'exatamente 4 casas',adj2:'2 casas em volta',all:'em todas as direções'},cap=['sem capturar','só capturando','andando ou capturando'];
  return{J:`Move ${A[a]}, ${cap[m]}.`,H:`Avança ${A[a]} (caminho livre), ${cap[m]}.`,C:`${a} capturas diagonais em sequência.`,G:'Dois saltos em L no mesmo turno.',T:['Teleporta para uma casa vazia.','Teleporta sobre um inimigo e o destrói.','Teleporta para qualquer casa, comendo o que houver.'][a],B:`Raio ${A[a]}: destrói até ${m} inimigos numa direção.`,X:`Destrói todos os inimigos ${A[a]}, de uma vez.`,A:`Destrói até ${m} inimigos num raio de ${a}.`,F:+a?`Protege aliados num raio de ${a} por 2 turnos.`:'Protege a própria peça por 2 turnos (no rei, não tem efeito).',S:'Troca de lugar com uma peça aliada.',D:`Atropela de 2 a ${a} inimigos em linha.`,U:n.id==='u_20'?'+25% de XP no Super Chess.':'Todas as recargas −1 turno (mínimo 1).'}[k]};
-function teia(h){const box=h.querySelector('#web'),lay=box.firstChild,pt=new Map();let moved=0,dist=0;
+function teia(h){const box=h.querySelector('#web'),lay=box.querySelector('.lay'),pt=new Map();let moved=0,dist=0;
  const put=()=>lay.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.z})`;
- if(!V.z){V.z=.3;V.x=box.clientWidth/2-1800*V.z;V.y=box.clientHeight/2-1800*V.z}put();
+ if(!V.z){V.z=Math.max(.3,Math.min(box.clientWidth,box.clientHeight)/880);V.x=box.clientWidth/2-600*V.z;V.y=box.clientHeight/2-600*V.z}put();
  const zoom=(f,cx,cy)=>{const z=Math.min(1.6,Math.max(.12,V.z*f));V.x=cx-(cx-V.x)*z/V.z;V.y=cy-(cy-V.y)*z/V.z;V.z=z;put()};
  const rel=e=>{const r=box.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  box.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.15:.87,...rel(e))};
@@ -3361,29 +3361,41 @@ function teia(h){const box=h.querySelector('#web'),lay=box.firstChild,pt=new Map
  box.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o)return;const n=rel(e);pt.set(e.pointerId,n);
   if(pt.size===2){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(dist)zoom(d/dist,(a[0]+b[0])/2,(a[1]+b[1])/2);dist=d;moved=9}
   else{V.x+=n[0]-o[0];V.y+=n[1]-o[1];moved+=Math.abs(n[0]-o[0])+Math.abs(n[1]-o[1]);put()}};
- box.onpointerup=box.onpointercancel=box.onpointerleave=e=>{const tap=e.type==='pointerup'&&moved<8&&pt.has(e.pointerId);pt.delete(e.pointerId);if(tap){const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-n]');if(el){sel=el.dataset.n;hub()}}}}
-function arvore(){const pos=id=>id[0]==='#'?HUB[id[1]]:NODE[id];
- const lines=EDGE.map(([a,b])=>{const p=pos(a),q=pos(b);return`<line x1="${p.x|0}" y1="${p.y|0}" x2="${q.x|0}" y2="${q.y|0}" class="${has(b)&&(a[0]==='#'||has(a))?'v':''}"/>`}).join('')+Object.keys(DATA).map(k=>`<line x1="1800" y1="1800" x2="${HUB[k].x|0}" y2="${HUB[k].y|0}"/>`).join('');
- const nodes=Object.values(NODE).map(n=>`<div data-n="${n.id}" class="nd ${has(n.id)?'have':open_(n)?'can':'no'}${n.id===sel?' sel':''}${n.c>=5?' sup':''}" style="left:${n.x|0}px;top:${n.y|0}px">${has(n.id)?'✓ ':''}${n.n}</div>`).join('')+Object.values(HUB).map(o=>`<div class="hb" style="left:${o.x|0}px;top:${o.y|0}px">${o.n}</div>`).join('');
- const n=NODE[sel],nm=l=>l.map(i=>NODE[i].n);let info='Arraste para mover, use a roda ou dois dedos para o zoom e toque num nó.';
- if(n){const req=[n.any&&'um de: '+nm(n.any).join(', '),n.all&&'e também: '+nm(n.all).join(', ')].filter(Boolean).join(' · ')||'núcleo',cd=n.fx&&cdOf(n.id,D_.own);
-  info=`<b>${HUB[n.k].n} · ${n.n}</b><br>${desc(n)}<br>Custo: ${n.c} · Requer ${req} · ${cd>=999?'1 vez por partida':n.fx&&'RKYQU'.includes(n.fx[0])?'Passiva':cd?'Recarga '+cd:'Sem recarga'}${!has(n.id)&&n.fx?` <button data-sk="${n.id}">Adquirir</button>`:''}`}
- return`<p>Pontos livres: <b>${points()}</b> <button data-reset>Redistribuir</button></p><div id="web"><div><svg width="3600" height="3600">${lines}</svg>${nodes}</div></div><div id="inf">${info}</div>`}
-css.textContent+=`#web{position:relative;height:58vh;overflow:hidden;touch-action:none;cursor:grab;background:#0006;border:1px solid #8b5cf655;border-radius:14px;user-select:none}#web>div{position:absolute;left:0;top:0;width:3600px;height:3600px;transform-origin:0 0}#web svg{position:absolute}#web line{stroke:#8b5cf644;stroke-width:3}#web line.v{stroke:#4ade80;stroke-width:6;stroke-dasharray:14 8;animation:flui 1s linear infinite}@keyframes flui{to{stroke-dashoffset:-22}}
-.nd,.hb{position:absolute;transform:translate(-50%,-50%);text-align:center;border-radius:14px;width:92px;padding:8px 4px;font:600 13px/1.2 system-ui;border:2px solid #8b5cf6;background:#241542}.nd.no{opacity:.4;border-color:#555}.nd.can{border-color:#facc15}.nd.have{background:#15803d;border-color:#4ade80}.nd.sup{border-width:5px;border-radius:50%;padding:22px 4px}.nd.sel{outline:4px solid #fff}.hb{width:130px;padding:26px 4px;font-size:22px;border-radius:50%;background:#4c1d95;border-color:#7dffb2}#inf{margin-top:8px;font-size:14px;line-height:1.6}@media(pointer:coarse){#web line.v{animation:none}}`;
+ box.onpointerup=box.onpointercancel=box.onpointerleave=e=>{const tap=e.type==='pointerup'&&moved<8&&pt.has(e.pointerId);pt.delete(e.pointerId);if(tap){const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-n]');if(el){sel=el.dataset.n;window.beep&&beep(520,.09,.12);hub()}}}}
+let cur='p';
+function arvore(){const hb=HUB[cur],X=v=>v-hb.x+600|0,Y=v=>v-hb.y+600|0,pos=id=>id[0]==='#'?hb:NODE[id],list=Object.values(NODE).filter(n=>n.k===cur);
+ const lines=EDGE.filter(([a,b])=>NODE[b].k===cur).map(([a,b])=>{const p=pos(a),q=pos(b);return`<line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(q.x)}" y2="${Y(q.y)}" class="${has(b)&&(a[0]==='#'||has(a))?'v':''}"/>`}).join('');
+ const nodes=list.map(n=>`<div data-n="${n.id}" class="nd ${has(n.id)?'have':open_(n)?'can':'no'}${n.id===sel?' sel':''}${n.c>=5?' sup':''}" style="left:${X(n.x)}px;top:${Y(n.y)}px"><span>${n.n}</span><small>${has(n.id)?'✓':n.c+' pt'}</small></div>`).join('')+`<div class="hb">${hb.n}</div>`;
+ const tabs=Object.keys(HUB).map(k=>`<button data-p="${k}" class="${k===cur?'on':''}">${HUB[k].n} <small>${D_.own.filter(i=>i[0]===k).length}</small></button>`).join('');
+ const n=NODE[sel],nm=l=>l.map(i=>NODE[i].n);let info='<span class="mut">Arraste para mover, use a roda ou dois dedos para o zoom e toque num nó.</span>';
+ if(n&&n.k===cur){const req=[n.any&&'um de: '+nm(n.any).join(', '),n.all&&'e também: '+nm(n.all).join(', ')].filter(Boolean).join(' · ')||'núcleo',cd=n.fx&&cdOf(n.id,D_.own);
+  info=`<b>${n.n}</b><p>${desc(n)}</p><small class="mut">Custo ${n.c} · Requer ${req} · ${cd>=999?'1 vez por partida':'RKYQU'.includes(n.fx[0])?'Passiva':cd?'Recarga '+cd:'Sem recarga'}</small>${has(n.id)?'':`<button class="go" data-sk="${n.id}">Adquirir</button>`}`}
+ return`<div class="pt">Pontos livres: <b>${points()}</b><button data-reset>Redistribuir</button></div><div class="pcs_">${tabs}</div><div id="web"><div>${'<i></i>'.repeat(14)}</div><div class="lay"><svg width="1200" height="1200">${lines}</svg>${nodes}</div></div><div class="bx" id="inf">${info}</div>`}
+css.textContent=`#hub{max-width:920px;margin:0 auto;color:var(--ink)}#hub button{font:700 14px var(--sans);color:var(--ink);background:var(--raise);border:0;border-bottom:3px solid #0005;border-radius:8px;padding:11px 14px;cursor:pointer}#hub button:hover{background:var(--raise2)}
+#hub button.on,#hub button.go{background:var(--acc);color:var(--onacc)}#hub .mut{color:var(--mut)}#hub .top,#hub .pt{display:flex;gap:10px;align-items:center}#hub h2{flex:1;margin:0}#hub .bar{height:8px;background:var(--panel);border-radius:4px;margin:8px 0}#hub .bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+#hub .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#hub .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}#hub .pcs_{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#web{position:relative;height:min(62vh,640px);overflow:hidden;touch-action:none;cursor:grab;user-select:none;border:1px solid var(--line);border-radius:12px;background:radial-gradient(circle,#81b64c22,transparent 65%),var(--panel)}
+#web i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 2px #9fd35f;animation:cint 2.4s ease-in-out infinite}${[...Array(14)].map((_,i)=>`#web i:nth-child(${i+1}){left:${(i*37+9)%96}%;top:${(i*53+7)%92}%;animation-delay:-${i*.37}s}`).join('')}@keyframes cint{50%{opacity:.1;transform:scale(.4)}}
+#web .lay{position:absolute;left:0;top:0;width:1200px;height:1200px;transform-origin:0 0}#web svg{position:absolute}#web line{stroke:var(--raise2);stroke-width:4}#web line.v{stroke:var(--acc2);stroke-width:6;stroke-dasharray:12 7;animation:flui 1s linear infinite}@keyframes flui{to{stroke-dashoffset:-19}}
+.nd,.hb{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:50%;width:92px;height:92px;box-sizing:border-box;padding:6px;font:700 12px/1.15 var(--sans);background:var(--panel2);border:3px solid var(--line)}
+.nd small{color:var(--mut)}.nd.can{border-color:var(--acc2);animation:brilha 1.8s ease-in-out infinite}@keyframes brilha{50%{box-shadow:0 0 18px 5px #9fd35f88}}.nd.no{color:var(--mut)}.nd.have{background:var(--acc);border-color:#d9f5b4;color:#fff;box-shadow:0 0 14px #9fd35f88}.nd.have small{color:#fff}
+.nd.sup{width:112px;height:112px;border-color:#e8b84a;border-width:5px}.nd.sel{outline:4px solid #fff;outline-offset:3px}.hb{left:600px;top:600px;width:120px;height:120px;font-size:20px;background:var(--acc);color:#fff;border-color:#d9f5b4;box-shadow:0 0 34px #9fd35faa}
+#inf{margin-top:10px;line-height:1.5}#inf p{margin:6px 0}#inf button{display:block;margin-top:10px}
+#skb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#skb button{font:700 13px var(--sans);color:var(--ink);background:var(--raise);border:1px solid var(--acc);border-radius:8px;padding:9px}.skm{position:absolute;width:12.5%;height:12.5%;z-index:40;border:3px solid var(--acc2);background:#81b64c66;border-radius:8px;padding:0;cursor:pointer}
+body[data-anim=off] #web i,body[data-anim=off] #web line,body[data-anim=off] .nd{animation:none}@media(pointer:coarse){#web line.v,.nd.can{animation:none}#web i:nth-child(n+8){display:none}}`;
 let aba='j';
-function hub(){let h=document.getElementById('hub');if(!h){h=document.createElement('div');h.id='hub';document.body.append(h)}const i=lvlInfo();
+function hub(){const y=pg.scrollTop;page('<div id="hub"></div>');pg.dataset.v='sc';pg.scrollTop=y;const h=$('hub'),fechar=()=>{pg.hidden=true};const i=lvlInfo();
  let c;if(aba==='j')c='<p>Escolha o tempo para buscar um adversário. Suas habilidades valem contra os adversários desta busca.</p><div class="g">'+[['180+2','3 | 2'],['300+0','5 min'],['600+0','10 min'],['900+10','15 | 10']].map(([v,n])=>`<button data-tc="${v}">${n}</button>`).join('')+'</div><p>Contra pessoa real (sem habilidades e sem XP, para ficar justo):</p><button data-on="600+0">Buscar online · 10 min</button>';
  else c=arvore();
- h.innerHTML=`<div class="w"><div class="top"><h2>SUPER CHESS</h2><button data-x>Fechar</button></div><div>Nível ${i.l} · ${i.x}/${i.need} XP</div><div class="bar"><i style="width:${i.x/i.need*100}%"></i></div><div class="tabs"><button data-a="j" class="${aba==='j'?'on':''}">Jogar</button><button data-a="a" class="${aba==='a'?'on':''}">Árvore de habilidades</button></div>${c}</div>`;
+ h.innerHTML=`<div><div class="top"><h2>Super Chess</h2></div><div>Nível ${i.l} · ${i.x}/${i.need} XP</div><div class="bar"><i style="width:${i.x/i.need*100}%"></i></div><div class="tabs"><button data-a="j" class="${aba==='j'?'on':''}">Jogar</button><button data-a="a" class="${aba==='a'?'on':''}">Árvore de habilidades</button></div>${c}</div>`;
  if(aba==='a')teia(h);
  h.onclick=async e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
-  if('x'in d)return h.remove();if(d.a){aba=d.a;return hub()}if('reset'in d){D_.own=[];save();return hub()}
+  if('x'in d)return fechar();if(d.p){cur=d.p;sel='';V.z=0;return hub()}if(d.a){aba=d.a;return hub()}if('reset'in d){D_.own=[];save();return hub()}
   if(d.sk){const n=NODE[d.sk];if(has(n.id))return;if(!open_(n))return toast('Faltam pré-requisitos.');if(points()<n.c)return toast('Pontos insuficientes: ganhe XP para subir de nível.');D_.own.push(n.id);save();return hub()}
-  if(d.on){h.remove();window.lobbyFind?lobbyFind(d.on,'super'):toast('Entre na sua conta para jogar online.','err');return}
-  if(d.tc){h.innerHTML='<div class="w"><h2>Procurando adversário…</h2><p><button>Cancelar</button></p></div>';let parar=false;h.onclick=ev=>{if(ev.target.closest('button')){parar=true;hub()}};
-   await new Promise(r=>setTimeout(r,2000+Math.random()*3000));if(parar)return;h.remove();window.fakeMatch?fakeMatch(d.tc,'super'):toast('Entre na sua conta para jogar.','err')}}}
-window.abrirSuper=()=>{aba='j';hub()};
+  if(d.on){fechar();window.lobbyFind?lobbyFind(d.on,'super'):toast('Entre na sua conta para jogar online.','err');return}
+  if(d.tc){h.innerHTML='<div class="bx"><h2>Procurando adversário…</h2><p><button>Cancelar</button></p></div>';let parar=false;h.onclick=ev=>{if(ev.target.closest('button')){parar=true;hub()}};
+   await new Promise(r=>setTimeout(r,2000+Math.random()*3000));if(parar||!h.isConnected||pg.hidden)return;fechar();window.fakeMatch?fakeMatch(d.tc,'super'):toast('Entre na sua conta para jogar.','err')}}}
+window.abrirSuper=()=>{aba='j';V.z=0;hub()};
 /* ===== usar as habilidades na partida ===== */
 let chave='',mv_=[];const limpa=()=>document.querySelectorAll('.skm').forEach(e=>e.remove());
 const casa=(q,fn)=>{const e=document.createElement('button'),{r,c}=disp(q);e.className='skm';e.style.cssText=`left:${c*12.5}%;top:${r*12.5}%`;e.onpointerdown=ev=>ev.stopPropagation();e.onclick=ev=>{ev.stopPropagation();fn()};$('board').append(e)};
