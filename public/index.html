@@ -2458,7 +2458,7 @@ const NEIGH=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
 function initX(){const lin=Array(64).fill(-1);for(let c=0;c<8;c++){lin[48+c]=c|8;lin[8+c]=c|8}
  const u=()=>({n:-99,b:-99,r:-99,q:-99});
  return{lin,d:{w:0,b:0},t:{w:0,b:0},u:{w:u(),b:u()},ku:{w:0,b:0},sh:{w:0,b:0},fo:[]}}
-function cloneX(x){return{lin:x.lin.slice(),d:{...x.d},t:{...x.t},u:{w:{...x.u.w},b:{...x.u.b}},ku:{...x.ku},sh:{...x.sh},fo:x.fo.map(f=>({...f})),pk:x.pk,cd:{...x.cd}}}
+function cloneX(x){return{lin:x.lin.slice(),d:{...x.d},t:{...x.t},u:{w:{...x.u.w},b:{...x.u.b}},ku:{...x.ku},sh:{...x.sh},fo:x.fo.map(f=>({...f})),pk:x.pk,cd:{...x.cd},ic:(x.ic||[]).slice()}}
 const left=(x,c,k)=>Math.max(0,x.u[c][k]+CD[k]-(x.t[c]+1));
 const ready=(x,c,k)=>left(x,c,k)===0;
 const prot=(x,q)=>x.fo.some(f=>f.sq===q);
@@ -2505,17 +2505,26 @@ function applyS(s,m,opt){opt=opt||{};const c=s.turn,o=oth(c),x=cloneX(s.x),turno
  else if(m.sp==='ray'){const b=s.b.slice(),capt=b[m.t];b[m.t]='';perde(x,b,m.t,o);
   n={b,turn:o,c:crDel(s,m.t,s.c),ep:-1,half:0,full:s.full+(c==='w'?0:1)};x.u[c].b=turno}
  else if(m.sp==='sk'){const b=s.b.slice();let cr=s.c;for(const q of m.k){b[q]='';perde(x,b,q,o);cr=crDel(s,q,cr)}
-  if(m.t!==m.f){const p=b[m.f];b[m.t]=p;b[m.f]='';cr=crDel({...s,c:cr},m.f,cr);x.lin[m.t]=x.lin[m.f];x.lin[m.f]=-1;for(const f of x.fo)if(f.c===c&&f.sq===m.f)f.sq=m.t}
-  n={b,turn:o,c:cr,ep:-1,half:m.k.length?0:s.half+1,full:s.full+(c==='w'?0:1)};x.cd[c+m.id]=turno}
+  for(const q of m.fo||[])x.fo.push({sq:q,c,left:2});
+  x.cd[c+m.id+'#']=(x.cd[c+m.id+'#']||0)+1;
+  for(const q of m.born||[]){b[q]=c==='w'?'P':'p';x.lin[q]=-1}
+  for(const[a,z]of m.shift||[]){b[z]=b[a];b[a]='';x.lin[z]=x.lin[a];x.lin[a]=-1;cr=crDel({...s,c:cr},a,cr)}
+  for(const q of m.turn||[]){b[q]=c==='w'?b[q].toUpperCase():b[q].toLowerCase();x.lin[q]=-1}
+  for(const q of m.ice||[])x.ic.push({sq:q,c:o});
+  if(m.sw){const p=b[m.f];b[m.f]=b[m.t];b[m.t]=p;const l=x.lin[m.f];x.lin[m.f]=x.lin[m.t];x.lin[m.t]=l}
+  else if(m.t!==m.f){const p=b[m.f];b[m.t]=p;b[m.f]='';cr=crDel({...s,c:cr},m.f,cr);x.lin[m.t]=x.lin[m.f];x.lin[m.f]=-1;for(const f of x.fo)if(f.c===c&&f.sq===m.f)f.sq=m.t}
+  n={b,turn:o,c:cr,ep:-1,half:m.k.length||m.born||m.turn?0:s.half+1,full:s.full+(c==='w'?0:1)};x.cd[c+m.id]=turno}
  else if(m.sp==='fort'){n={b:s.b.slice(),turn:o,c:s.c,ep:-1,half:s.half+1,full:s.full+(c==='w'?0:1)};x.fo.push({sq:m.t,c,left:FORT_TURNOS});x.u[c].r=turno}
  else if(m.sp==='sh'){n={b:s.b.slice(),turn:o,c:s.c,ep:-1,half:s.half+1,full:s.full+(c==='w'?0:1)};x.ku[c]=1;}
  else if(m.sp==='qx'){const r1=base({f:m.f,t:m.via});const s1={...r1.n,turn:c};
   const r2=passo(s1,x,{f:m.via,t:m.t},c);n=r2.n;n.full=s.full+(c==='w'?0:1);n.half=0;x.u[c].q=turno}
  else{const r=base(m);n=r.n;
   if(r.peao&&!r.promo&&!opt.ns)reproduz(n,x,c,m.t,r.antes)}
- x.t[c]=turno;
+ x.t[c]=turno;x.ic=(x.ic||[]).filter(f=>f.c!==c);
+ if(x.pk&&G.SCE.passiva)G.SCE.passiva(s,n,x,m,c,o,opt);
  // ordem: o que vale contra o jogador atual expira; só depois entram os efeitos novos dele
  if(m.sp==='fort'){const nova=x.fo.pop();fecha();x.fo.push(nova)}
+ else if(m.sp==='sk'&&m.fo){const nv=x.fo.splice(x.fo.length-m.fo.length);fecha();x.fo.push(...nv)}
  else if(m.sp==='sh'){fecha();x.sh[c]=1}
  else fecha();
  n.x=x;return n}
@@ -2550,7 +2559,7 @@ function legalS(s){const c=s.turn,o=oth(c),x=s.x,out=[];
   const n0=applyS(s,m,{ns:1});if(attacked(n0.b,kingSq(n0,c),o))continue;     // reprodução nunca "salva" o rei
   if(x.sh[o]){const n=n0;if(attacked(n.b,kingSq(n,o),c)&&!legalS(n).length)continue} // escudo: o rei não pode ser capturado (mate) neste turno
   out.push(m)}
- return out}
+ const livre=out.filter(m=>!(x.ic||[]).some(f=>f.c===c&&f.sq===m.f));return livre.length?livre:out}
 
 /* ===== notação ===== */
 function sanS(s,m,all){
@@ -2789,7 +2798,7 @@ const h0=hint;hint=async function(...a){if(!(S&&S.x))return h0.apply(this,a);con
  try{const r=await melhorPermitido(s);if(r&&r.best&&S===s&&!over){if(ghost()){drawArrow(null);ghostSend(r.best)}else drawArrow(r.best)}}catch(e){toast(ENG_ERR,'err')}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&armado){armado='';deselect();renderHL()}});
 
-window.SC={on,initX:()=>Object.assign(E.initX(),{pk:E.pk?E.pk():{},cd:{}}),especial,depois,
+window.SC={on,initX:()=>{const x=Object.assign(E.initX(),{pk:E.pk?E.pk():{},cd:{},ic:[]});for(const c in x.pk)if(x.pk[c].includes('u_02'))for(const q of c==='w'?[56,59,63]:[0,3,7])x.fo.push({sq:q,c,left:2});return x},especial,depois,
  reset(){armado='';qx=null;const p=$('scp');if(p)p.hidden=!(S&&S.x);const f=$('scfx');if(f)f.innerHTML='';if(S&&S.x)setTimeout(()=>aviso('Super Chess: toque numa habilidade do painel para usá-la.'),500)}};
 })();
 
@@ -3256,41 +3265,61 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.c
 const KEY='scTree',load_=()=>{try{return Object.assign({xp:0,own:[]},JSON.parse(localStorage.getItem(KEY)))}catch(e){return{xp:0,own:[]}}};
 let D_=load_();const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D_))}catch(e){}};
 /* id: [nome, texto, recarga em turnos] ; o custo é o grau (1, 2 ou 3) */
-const T={p:['Peão',[['Golpe lateral','Captura a peça inimiga do lado.'],['Ricochete','Come numa diagonal e logo depois em outra.'],['Ricochete triplo','Três capturas diagonais em sequência.']]],
-n:['Cavalo',[['Salto curto','Anda ou captura 1 casa em volta.'],['Teletransporte predador','O teleporte também come a peça do destino.',4],['Galope duplo','Dois saltos em L no mesmo turno.',4]]],
-b:['Bispo',[['Laser duplo','Destrói até 2 inimigos numa diagonal.',3],['Laser triplo','Destrói até 3 inimigos numa diagonal.',3],['Aniquilação','Suprema: destrói todos os inimigos nas 4 diagonais. 1 vez por partida.',999]]],
-r:['Torre',[['Passo diagonal','Anda 1 casa na diagonal.'],['Investida','Atropela 2 inimigos em linha reta.',3],['Canhão','Destrói todos os inimigos de uma linha sem sair do lugar.',6]]],
-q:['Rainha',[['Salto real','Também salta como o cavalo.'],['Explosão','Destrói os inimigos em volta.',5],['Salto mortal','Vai a qualquer casa e come o que estiver lá.',8]]],
-k:['Rei',[['Passo duplo','Anda 2 casas em linha.'],['Salto do rei','Move como o cavalo.'],['Onda de choque','Destrói os inimigos em volta. 1 vez por partida.',999]]]};
+const DATA={p:['Peão','Reprodução Acelerada,Linhagem Expandida,Reprodução em Cadeia,Colônia,Enxame Infinito','Captura Lateral@p1=J side 1,Dupla Diagonal=J back 1,Ricochete@p2=C 2,Perfuração@p3=C 3,Predador=J fwd 1','Passo Longo=H two 0,Avanço Rápido=J dfwd 0,Esquiva=J side 0 2,Investida=H charge 2 4,Ruptura=A 1 1 6','Resistência=F 0 4,Último Clone,Sacrifício,Regeneração,Legião=F 1 999'],
+n:['Cavalo','Teletransporte Aprimorado@n1=J adj 2,Telefrag@n2=T 1 4,Salto Dimensional=T 0 5,Portal,Domínio Dimensional=T 2 999','Salto Longo=J long 2 2,Salto Duplo@n3=G 4,Salto Reverso=J two 2 3,Mobilidade Aérea=J camel 2 2,Cavaleiro Fantasma','Impacto=A 1 2 5,Assassino=J diag 1,Emboscada=J orth2 1 3,Execução=A 1 9 999,Caçada=J all5 1 7','Fase=J orth 0,Reflexo=J back 2 2,Retorno,Intangibilidade=F 0 5,Fantasma'],
+b:['Bispo','Laser Duplo@b1=B diag 2 3,Laser Triplo@b2=B diag 3 3,Penetração=B diag 9 5,Divisão=B orth 1 4,Aniquilação@b3=X diag 999','Raio Concentrado=B all 1 4,Raio Explosivo=A 1 2 5,Raio Perseguidor=B knight 1 5,Sobrecarga=X orth 999,Tempestade Arcana=X all 999','Zona Proibida,Prisão Diagonal,Barreira Mágica=F 1 6,Desvio=J orth 0,Labirinto','Mira Aprimorada=J orth 1 2,Alcance Estendido=J knight 0 3,Disparo Instantâneo,Mira Dupla,Visão Absoluta=T 1 999'],
+r:['Torre','Canhão@r3=B orth 9 6,Canhão Duplo=X orth 999,Munição Perfurante=B diag 2 5,Explosão=A 1 9 6,Bombardeio=A 2 3 999','Muralha=F 1 5,Fortaleza=F 2 999,Barreira Dupla,Resistência=F 0 4,Castelo','Deslocamento Diagonal@r1=J diag 2,Investida@r2=D 2 3,Avanço Destrutivo=D 3 7,Reposicionamento=S 5,Trem de Guerra=D 8 999','Bloqueio,Supressão,Zona de Controle=A 1 3 6,Interceptação=J knight 1 4,Domínio Territorial=A 2 9 999'],
+q:['Rainha','Explosão@q2=A 1 9 5,Explosão Ampliada=A 2 4 8,Implosão,Onda de Choque,Apocalipse=A 3 9 999','Salto de Cavalo@q1=J knight 2,Salto Duplo=G 5,Teletransporte@q3=T 2 8,Movimento Livre=T 0 4,Onipresença','Roubo,Conversão,Comando,Supremacia=X all 999,Imperatriz','Escudo=F 0 4,Fuga=T 0 7,Regeneração,Reflexo,Imortalidade'],
+k:['Rei','Ordem,Mobilização,Liderança=F 1 6,Comando Supremo,General','Escudo,Escudo Expandido=F 1 7,Barreira Real=F 2 999,Reflexão,Última Resistência','Passo Duplo@k1=H two 2,Salto de Cavalo@k2=J knight 2,Teletransporte Real=T 0 8,Troca Real=S 6,Rei Dimensional=T 0 4','Onda de Choque@k3=A 1 9 999,Repulsão,Contra-ordem,Retaliação=J adj2 1 5,Decreto Real']};
+const UNI=['Recarga Reduzida=U,Energia Extra,Poder Inicial','Especialização,Recuperação=U','Maestria=U,Despertar','Supremacia'];
+const NODE={},EDGE=[],HUB={},add=(id,n,fx,cost,x,y,k)=>NODE[id]={id,n,fx,c:cost,x,y,k,req:[]},lk=(a,b,need)=>{EDGE.push([a,b]);if(need!==undefined)NODE[b][need?'all':'any']=(NODE[b][need?'all':'any']||[]).concat(a)};
+[...Object.entries(DATA),['u',['Universal',...UNI]]].forEach(([k,[nome,...br]],pi)=>{const u=k==='u',a=(pi*60-90)*Math.PI/180,cx=1800+(u?0:1150*Math.cos(a)),cy=1800+(u?0:1150*Math.sin(a));HUB[k]={n:nome,x:cx,y:cy};
+ let prev;const ids=br.map((t,b)=>t.split(',').map((it,d)=>{const[h,fx]=it.split('='),[n,old]=h.split('@'),id=old||k+'_'+b+d,g=b*Math.PI/2+Math.PI/4,r=105+d*105,w=g+(d%2?.13:-.13);
+   add(id,n,fx,old?+old[1]:[1,2,3,3,5][d],cx+r*Math.cos(w),cy+r*Math.sin(w),k);if(d)lk(prev,id,0);else EDGE.push(['#'+k,id]);prev=id;return id}));
+ ids.forEach((l,b)=>{const o=ids[(b+1)%ids.length];if(l[1]&&o[1]){lk(l[1],o[1],0);lk(o[1],l[1],0)}if(l[4]&&o[2])lk(o[2],l[4],1)})});
 const lvlInfo=()=>{let l=1,x=D_.xp;while(x>=100+25*(l-1)){x-=100+25*(l-1);l++}return{l,x,need:100+25*(l-1)}};
-const points=()=>lvlInfo().l*2-1-D_.own.reduce((a,id)=>a+ +id[1],0);
+const points=()=>lvlInfo().l*2-1-D_.own.reduce((a,id)=>a+(NODE[id]?NODE[id].c:0),0);
 const DG=[[1,1],[1,-1],[-1,1],[-1,-1]],OR=[[1,0],[-1,0],[0,1],[0,-1]],ALL=DG.concat(OR),L=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
 const at=(q,dr,dc)=>{const r=(q>>3)+dr,c=(q&7)+dc;return r<0||r>7||c<0||c>7?-1:r*8+c};
-E.gen=(s,out)=>{const x=s.x,c=s.turn,b=s.b,own=x.pk[c],W=c==='w';
- const foe=q=>q>=0&&b[q]&&E.cor(b[q])!==c&&b[q].toLowerCase()!=='k'&&!E.prot(x,q),empty=q=>q>=0&&!b[q];
- const rdy=id=>{const cd=T[id[0]][1][id[1]-1][2],u=x.cd[c+id];return!cd||u===undefined||x.t[c]+1-u>=cd};
- const add=(id,f,t,k)=>out.push({f,t,k,id,sp:'sk',u:'K'+id+E.sq(f)+E.sq(t)+k.map(E.sq).join('')});
- const go=(id,f,q)=>{if(empty(q))add(id,f,q,[]);else if(foe(q))add(id,f,q,[q])};
- for(let f=0;f<64;f++){const p=b[f];if(!p||E.cor(p)!==c)continue;const t=p.toLowerCase();
-  for(const id of own){if(id[0]!==t||!rdy(id))continue;
-   if(id==='p1')for(const d of[-1,1]){const q=at(f,0,d);if(foe(q))add(id,f,q,[q])}
-   else if(id==='p2'||id==='p3'){const max=+id[1],w=(from,k)=>{for(const d of[-1,1]){const q=at(from,W?-1:1,d);if(foe(q)&&!k.includes(q)){const n=k.concat(q);if(n.length===max){if(q>7&&q<56)add(id,f,q,n)}else w(q,n)}}};w(f,[])}
-   else if(id==='n1')for(const[a,d]of ALL)go(id,f,at(f,a,d));
-   else if(id==='n2'){for(let q=0;q<64;q++)if(foe(q))add(id,f,q,[q])}
-   else if(id==='n3'){const seen=new Set();for(const[a,d]of L){const m=at(f,a,d);if(!(empty(m)||foe(m)))continue;for(const[e,g]of L){const q=at(m,e,g);if(q<0||q===f||!(empty(q)||foe(q)))continue;const k=[m,q].filter(foe),key=q+'/'+k;if(!seen.has(key)){seen.add(key);add(id,f,q,k)}}}}
-   else if(t==='b'){let all=[];for(const[a,d]of DG){const k=[];for(let q=at(f,a,d);q>=0;q=at(q,a,d))if(foe(q))k.push(q);all=all.concat(k);
-      if(id!=='b3'&&k.length)add(id,f,f,k.slice(0,id==='b1'?2:3))}if(id==='b3'&&all.length)add(id,f,f,all)}
-   else if(id==='r1')for(const[a,d]of DG)go(id,f,at(f,a,d));
-   else if(id==='r2'||id==='r3')for(const[a,d]of OR){const k=[];let end=-1;for(let q=at(f,a,d);q>=0;q=at(q,a,d)){if(foe(q)){k.push(q);end=q;if(id==='r2'&&k.length===2)break}else if(b[q]&&id==='r2')break}
-      if(id==='r3'){if(k.length)add(id,f,f,k)}else if(k.length===2)add(id,f,end,k)}
-   else if(id==='q1'||id==='k2')for(const[a,d]of L)go(id,f,at(f,a,d));
-   else if(id==='q2'||id==='k3'){const k=ALL.map(([a,d])=>at(f,a,d)).filter(foe);if(k.length)add(id,f,f,k)}
-   else if(id==='q3')for(let q=0;q<64;q++){if(q!==f)go(id,f,q)}
-   else if(id==='k1')for(const[a,d]of ALL){const m=at(f,a,d);if(empty(m))go(id,f,at(m,a,d))}}}};
+const SET={side:[[0,1],[0,-1]],back:[[-1,1],[-1,-1]],dfwd:[[1,1],[1,-1]],fwd:[[1,0]],two:[[2,0],[0,2],[0,-2],[-2,0],[2,2],[2,-2],[-2,2],[-2,-2]],charge:[[3,0]],adj:ALL,diag:DG,orth:OR,knight:L,long:[[3,2],[3,-2],[2,3],[2,-3],[-3,2],[-3,-2],[-2,3],[-2,-3]],camel:[[3,1],[3,-1],[1,3],[1,-3],[-3,1],[-3,-1],[-1,3],[-1,-3]],orth2:[[2,0],[-2,0],[0,2],[0,-2]],all5:[[4,0],[-4,0],[0,4],[0,-4],[4,4],[4,-4],[-4,4],[-4,-4]],adj2:ALL.map(([a,b])=>[a*2,b*2]),all:ALL};
+const cdOf=(id,own)=>{const f=(NODE[id].fx||'').split(' '),n=f[0]==='J'||f[0]==='H'?f[3]:f[0]==='B'||f[0]==='A'?f[3]:f[0]==='C'?0:f[f.length-1];if('RKYQU'.includes(f[0]))return 0;const cd=['N','M','V','P','Z','E','W'].includes(f[0])?+f[f.length-1]:['G','X','S'].includes(f[0])?+f[f.length-1]:f[0]==='T'||f[0]==='D'||f[0]==='F'?+f[2]:+n||0;
+ return cd&&cd<999&&own?Math.max(1,cd-own.filter(i=>['u_00','u_11','u_01'].includes(i)).length):cd};
+E.gen=(s,out)=>{const x=s.x,c=s.turn,b=s.b,own=x.pk[c],W=c==='w',F=W?-1:1;
+ const foe=q=>q>=0&&b[q]&&E.cor(b[q])!==c&&b[q].toLowerCase()!=='k'&&!E.prot(x,q),empty=q=>q>=0&&!b[q],mine=q=>q>=0&&b[q]&&E.cor(b[q])===c;
+ for(let f=0;f<64;f++){if(!mine(f))continue;const t=b[f].toLowerCase();
+  for(const id of own){const N=NODE[id];if(!N||!N.fx||id[0]!==t)continue;const cd=cdOf(id,own),u=x.cd[c+id];if(cd&&u!==undefined&&x.t[c]+1-u<cd-(own.includes('u_21')&&x.t[c]>15&&cd<999?1:0)&&!(cd>=999&&own.includes('u_30')&&(x.cd[c+id+'#']||0)<2))continue;
+   const[kind,a,m]=N.fx.split(' '),add=(to,k,fo)=>out.push({f,t:to,k,fo,id,sp:'sk',u:'K'+id+E.sq(f)+E.sq(to)+k.map(E.sq).join('')});
+   const go=(q,cap)=>{if(cap!=1&&empty(q))add(q,[]);else if(cap!=0&&foe(q)&&!(t==='p'&&(q<8||q>55)))add(q,[q])};
+   const near=r=>{const l=[];for(let q=0;q<64;q++)if(q!==f&&Math.abs((q>>3)-(f>>3))<=r&&Math.abs((q&7)-(f&7))<=r)l.push(q);return l};
+   const line=(dr,dc)=>{const k=[];for(let q=at(f,dr,dc);q>=0;q=at(q,dr,dc))if(foe(q))k.push(q);return k};
+   const mv=(o)=>out.push(Object.assign({f,t:f,k:[],id,sp:'sk',u:'K'+id+E.sq(f)+JSON.stringify(o).replace(/[^0-9a-z]/g,'')},o));
+   const inR=(q,r)=>Math.max(Math.abs((q>>3)-(f>>3)),Math.abs((q&7)-(f&7)))<=r,pawns=b.filter(v=>v===(W?'P':'p')).length;
+   if(kind==='N'||kind==='W'){const free=ALL.map(([p,d])=>at(f,p,d)).filter(q=>empty(q)&&q>7&&q<56);
+    if(kind==='N'){const n=free.slice(0,Math.min(+a,16-pawns));if(n.length)mv({born:n})}else{const k=ALL.map(([p,d])=>at(f,p,d)).filter(foe);if(k.length)mv({k:[...k,f]})}}
+   else if(kind==='M'){for(let q=0;q<64;q++)if(q!==f&&mine(q)&&b[q].toLowerCase()!=='k')for(const[p,d]of ALL)for(let n=1;n<=+a;n++){const to=at(q,p*n,d*n);if(!empty(to))break;if(b[q].toLowerCase()==='p'&&(to<8||to>55))continue;mv({a:q,z:to,shift:[[q,to]]})}}
+   else if(kind==='V'){for(let q=0;q<64;q++)if(foe(q)&&inR(q,a==='p'?2:1)&&(a!=='p'||b[q].toLowerCase()==='p'))mv({z:q,turn:[q]})}
+   else if(kind==='P'){const sh=[];for(let q=0;q<64;q++)if(foe(q)&&inR(q,+a)){const to=at(q,Math.sign((q>>3)-(f>>3))*m,Math.sign((q&7)-(f&7))*m);if(empty(to)&&!sh.some(y=>y[1]===to)&&!(b[q].toLowerCase()==='p'&&(to<8||to>55)))sh.push([q,to])}if(sh.length)mv({shift:sh})}
+   else if(kind==='Z'){const l=[];for(let q=0;q<64;q++)if(foe(q)&&(a==='d'?Math.abs((q>>3)-(f>>3))===Math.abs((q&7)-(f&7)):inR(q,+a)))l.push(q);if(l.length)mv({ice:l.slice(0,+m)})}
+   else if(kind==='E'){const k=DG.map(([p,d])=>line(p,d)[0]).filter(q=>q!==undefined).slice(0,+a);if(k.length)mv({k})}
+   else if(kind==='J'||kind==='H')for(const[df,ds]of SET[a]){if(kind==='H'&&!empty(at(f,F*df/2|0,ds/2|0)))continue;if(a==='charge'&&!(empty(at(f,F,0))&&empty(at(f,F*2,0))))continue;const q=at(f,F*df,ds);if(t==='p'&&empty(q)&&(q<8||q>55))continue;go(q,+m)}
+   else if(kind==='C'){const max=+a,w=(from,k)=>{for(const d of[-1,1]){const q=at(from,F,d);if(foe(q)&&!k.includes(q)){const n=k.concat(q);if(n.length===max){if(q>7&&q<56)add(q,n)}else w(q,n)}}};w(f,[])}
+   else if(kind==='G'){const seen=new Set();for(const[p,d]of L){const h=at(f,p,d);if(!(empty(h)||foe(h)))continue;for(const[e,g]of L){const q=at(h,e,g);if(q<0||q===f||!(empty(q)||foe(q)))continue;const k=[h,q].filter(foe),key=q+'/'+k;if(!seen.has(key)){seen.add(key);add(q,k)}}}}
+   else if(kind==='T'){for(let q=0;q<64;q++)if(q!==f)go(q,+a)}
+   else if(kind==='B')for(const[p,d]of SET[a]){const k=line(p,d);if(k.length)add(f,k.slice(0,+m))}
+   else if(kind==='X'){const k=[...new Set(SET[a].flatMap(([p,d])=>line(p,d)))];if(k.length)add(f,k)}
+   else if(kind==='A'){const k=near(+a).filter(foe).slice(0,+m);if(k.length)add(f,k)}
+   else if(kind==='F'){const fo=(t==='k'&&N.fx.split(' ')[3]?near(+a):[f,...near(+a)]).filter(q=>mine(q)&&b[q].toLowerCase()!=='k'&&!E.prot(x,q));const l=(t==='k'?fo.filter(q=>q!==f):fo).slice(0,+N.fx.split(' ')[3]||64);if(l.length)add(f,[],l)}
+   else if(kind==='S'){for(let q=0;q<64;q++)if(q!==f&&mine(q)&&b[q].toLowerCase()!=='p')out.push({f,t:q,k:[],sw:1,id,sp:'sk',u:'K'+id+E.sq(f)+E.sq(q)})}
+   else if(kind==='D')for(const[p,d]of OR){const k=[];let end=-1;for(let q=at(f,p,d);q>=0;q=at(q,p,d)){if(foe(q)){k.push(q);end=q;if(k.length===+a)break}else if(b[q])break}if(k.length>=2)add(end,k)}}}};
 E.pk=()=>{if(!vs||vs.online||!D_.own.length)return{};return{[vs.color==='w'?'b':'w']:D_.own.slice()}};
+Object.entries({p_00:'Y 1',p_01:'Y 2',p_02:'N 2 6',p_03:'N 3 10',p_04:'N 4 8',p_31:'R 1',p_32:'W 1 4',p_33:'R 2',n_03:'S 6',n_14:'T 0 3',n_32:'R 1',n_34:'R 2',
+b_20:'Z 2 9 7',b_21:'Z d 4 5',b_24:'Z 8 9 999',b_32:'B all 1 2',b_33:'E 2 4',r_12:'F 2 7',r_14:'R 1',r_30:'Z 1 2 4',r_31:'Z 2 3 6',
+q_02:'P 2 -1 6',q_03:'P 2 1 6',q_14:'T 2 999',q_20:'V p 8',q_21:'V a 999',q_22:'M 1 4',q_24:'M 2 999',q_32:'R 1',q_33:'K 1',q_34:'R 2',
+k_00:'M 1 5',k_01:'N 2 999',k_03:'M 2 6',k_04:'M 8 999',k_10:'F 1 3 1',k_13:'K 1',k_14:'Q',k_31:'P 1 1 5',k_32:'Z 8 1 6',k_34:'Z 8 16 999',
+u_01:'U',u_02:'U',u_10:'U',u_21:'U',u_30:'U'}).forEach(([i,f])=>NODE[i].fx=f);
 /* ===== XP ===== */
 let pago=-1;const fim=finish;finish=function(t,k,w){fim(t,k,w);if(!S||!S.x||!vs||vs.online||rv||hist.length<4||pago===gid)return;pago=gid;
- const g=k==='win'?(w!==vs.color?100:25):50,a=lvlInfo().l;D_.xp+=g;save();const n=lvlInfo().l;setTimeout(()=>toast(`+${g} XP no Super Chess`+(n>a?` · Nível ${n}! +2 pontos`:'')),900)};
+ const g=Math.round((k==='win'?(w!==vs.color?100:25):50)*(1+(D_.own.includes('u_20')?.25:0)+(D_.own.includes('u_10')?.25:0))),a=lvlInfo().l;D_.xp+=g;save();const n=lvlInfo().l;setTimeout(()=>toast(`+${g} XP no Super Chess`+(n>a?` · Nível ${n}! +2 pontos`:'')),900)};
 /* ===== janela própria ===== */
 const css=document.createElement('style');css.textContent=`#hub{position:fixed;inset:0;z-index:900;overflow:auto;background:linear-gradient(160deg,#1b0b33,#0b2a1c);color:#f2eefc;padding:16px;font-family:system-ui}
 #hub .w{max-width:900px;margin:0 auto}#hub button{font:600 14px system-ui;color:#fff;background:#3a2266;border:1px solid #8b5cf6;border-radius:10px;padding:12px;cursor:pointer}
@@ -3299,14 +3328,58 @@ const css=document.createElement('style');css.textContent=`#hub{position:fixed;i
 #hub .c{background:#0005;border:1px solid #8b5cf655;border-radius:14px;padding:12px}#hub .c h3{margin:0 0 8px;color:#c4a7ff}#hub .n{display:block;width:100%;text-align:left;background:#241542}#hub .n small{display:block;font-weight:400;opacity:.8}#hub .n.lock{opacity:.45}#hub .l{width:3px;height:10px;background:#8b5cf6;margin:0 auto}
 #skb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#skb button{font:600 13px system-ui;color:#fff;background:#3a2266;border:1px solid #4ade80;border-radius:8px;padding:9px}
 .skm{position:absolute;width:12.5%;height:12.5%;z-index:40;border:3px solid #4ade80;background:#8b5cf666;border-radius:8px;padding:0;cursor:pointer}`;document.head.append(css);
+/* ===== teia ===== */
+const has=id=>D_.own.includes(id);
+/* nó "em breve" não trava o caminho: ele é atravessado */
+const okn=(i,v)=>has(i)||!NODE[i].fx&&!v.includes(i)&&reqOk(NODE[i],[...v,i]),reqOk=(n,v)=>(!n.any||n.any.some(i=>okn(i,v)))&&(!n.all||n.all.every(i=>okn(i,v))),open_=n=>!!n.fx&&reqOk(n,[]);
+let V={x:0,y:0,z:0},sel='';
+E.passiva=(s,n,x,m,c,o,opt)=>{const P=x.pk[c]||[],V=x.pk[o]||[],b=n.b,up=(v,k)=>k==='w'?v.toUpperCase():v;
+ if(m.sp==='sh'&&P.includes('k_14')&&!x.cd[c+'k_14']){x.ku[c]=0;x.cd[c+'k_14']=1}
+ const y=P.includes('p_01')?2:P.includes('p_00')?1:0;
+ if(y&&!m.sp&&!opt.ns&&s.b[m.f]&&s.b[m.f].toLowerCase()==='p'){let k=0;for(const[dr,dc]of ALL){const q=at(m.t,dr,dc);if(k<y&&q>7&&q<56&&!b[q]&&b.filter(v=>v===up('p',c)).length<16){b[q]=up('p',c);x.lin[q]=-1;k++}}}
+ for(const id of V){const N=NODE[id];if(!N||!N.fx||!'RK'.includes(N.fx[0]))continue;const t=id[0],p=up(t,o),used=x.cd[o+id]||0;if(used>=+N.fx.split(' ')[1])continue;
+  const conta=bd=>bd.filter(v=>v===p).length,perdeu=t==='k'?ALL.some(([dr,dc])=>{const q=at(s.b.indexOf(up('k',o)),dr,dc);return q>=0&&s.b[q]&&b[q]!==s.b[q]&&E.cor(s.b[q])===o}):conta(b)<conta(s.b);
+  if(!perdeu||(id==='p_31'&&conta(b)))continue;
+  if(N.fx[0]==='K'){if(b[m.t]&&E.cor(b[m.t])===c&&b[m.t].toLowerCase()!=='k'){b[m.t]='';x.lin[m.t]=-1;x.cd[o+id]=used+1}}
+  else{const row=o==='w'?(t==='p'?6:7):(t==='p'?1:0);for(let q=row*8;q<row*8+8;q++)if(!b[q]){b[q]=p;x.lin[q]=-1;x.cd[o+id]=used+1;break}}}};
+const desc=n=>{const f_=(n.fx||'').split(' '),k_=f_[0],a_=f_[1];
+ if(k_==='Y')return`Passiva: cada lance de peão faz nascer mais ${a_}.`;if(k_==='N')return`Cria até ${a_} peões em volta (máximo de 16).`;
+ if(k_==='R')return`Passiva: quando esta peça é capturada, volta à fileira inicial, ${a_} vez(es).`;if(k_==='K')return n.k==='k'?'Passiva: quem capturar um aliado vizinho ao rei é destruído, 1 vez.':'Passiva: quem capturar a rainha é destruído, 1 vez.';
+ if(k_==='Q')return'Passiva: a Última Resistência pode ser usada uma segunda vez.';if(k_==='W')return'O peão explode: destrói os inimigos em volta e morre junto.';
+ if(k_==='M')return`Ordena a um aliado andar até ${a_} casa(s).`;if(k_==='V')return a_==='p'?'Rouba um peão inimigo próximo.':'Converte uma peça inimiga vizinha.';
+ if(k_==='P')return f_[2]==='1'?'Empurra os inimigos próximos.':'Puxa os inimigos um passo para perto.';if(k_==='Z')return`Imobiliza até ${f_[2]} inimigos no próximo turno deles.`;
+ if(k_==='E')return`Dispara em até ${a_} diagonais, um inimigo em cada.`;if(n.id==='k_10')return'Protege um aliado vizinho por 2 turnos.';
+ const uni={u_01:'Todas as recargas −1 turno.',u_02:'Começa com rainha e torres protegidas.',u_10:'+25% de XP no Super Chess.',u_21:'Depois de 15 turnos, recargas −1.',u_30:'Habilidades de uso único podem ser usadas 2 vezes.'};if(uni[n.id])return uni[n.id];const[k,a,m]=n.fx.split(' '),A={side:'para os lados',back:'na diagonal para trás',dfwd:'na diagonal para a frente',fwd:'para a frente',two:'2 casas em linha',charge:'3 casas à frente',adj:'1 casa em volta',diag:'na diagonal',orth:'em linha reta',knight:'como um cavalo',long:'em salto longo 3×2',camel:'em salto 3×1',orth2:'2 casas em linha',all5:'exatamente 4 casas',adj2:'2 casas em volta',all:'em todas as direções'},cap=['sem capturar','só capturando','andando ou capturando'];
+ return{J:`Move ${A[a]}, ${cap[m]}.`,H:`Avança ${A[a]} (caminho livre), ${cap[m]}.`,C:`${a} capturas diagonais em sequência.`,G:'Dois saltos em L no mesmo turno.',T:['Teleporta para uma casa vazia.','Teleporta sobre um inimigo e o destrói.','Teleporta para qualquer casa, comendo o que houver.'][a],B:`Raio ${A[a]}: destrói até ${m} inimigos numa direção.`,X:`Destrói todos os inimigos ${A[a]}, de uma vez.`,A:`Destrói até ${m} inimigos num raio de ${a}.`,F:+a?`Protege aliados num raio de ${a} por 2 turnos.`:'Protege a própria peça por 2 turnos (no rei, não tem efeito).',S:'Troca de lugar com uma peça aliada.',D:`Atropela de 2 a ${a} inimigos em linha.`,U:n.id==='u_20'?'+25% de XP no Super Chess.':'Todas as recargas −1 turno (mínimo 1).'}[k]};
+function teia(h){const box=h.querySelector('#web'),lay=box.firstChild,pt=new Map();let moved=0,dist=0;
+ const put=()=>lay.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.z})`;
+ if(!V.z){V.z=.3;V.x=box.clientWidth/2-1800*V.z;V.y=box.clientHeight/2-1800*V.z}put();
+ const zoom=(f,cx,cy)=>{const z=Math.min(1.6,Math.max(.12,V.z*f));V.x=cx-(cx-V.x)*z/V.z;V.y=cy-(cy-V.y)*z/V.z;V.z=z;put()};
+ const rel=e=>{const r=box.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ box.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.15:.87,...rel(e))};
+ box.onpointerdown=e=>{pt.set(e.pointerId,rel(e));if(pt.size===1)moved=0;dist=0};
+ box.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o)return;const n=rel(e);pt.set(e.pointerId,n);
+  if(pt.size===2){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(dist)zoom(d/dist,(a[0]+b[0])/2,(a[1]+b[1])/2);dist=d;moved=9}
+  else{V.x+=n[0]-o[0];V.y+=n[1]-o[1];moved+=Math.abs(n[0]-o[0])+Math.abs(n[1]-o[1]);put()}};
+ box.onpointerup=box.onpointercancel=box.onpointerleave=e=>{const tap=e.type==='pointerup'&&moved<8&&pt.has(e.pointerId);pt.delete(e.pointerId);if(tap){const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-n]');if(el){sel=el.dataset.n;hub()}}}}
+function arvore(){const pos=id=>id[0]==='#'?HUB[id[1]]:NODE[id];
+ const lines=EDGE.map(([a,b])=>{const p=pos(a),q=pos(b);return`<line x1="${p.x|0}" y1="${p.y|0}" x2="${q.x|0}" y2="${q.y|0}" class="${has(b)&&(a[0]==='#'||has(a))?'v':''}"/>`}).join('')+Object.keys(DATA).map(k=>`<line x1="1800" y1="1800" x2="${HUB[k].x|0}" y2="${HUB[k].y|0}"/>`).join('');
+ const nodes=Object.values(NODE).map(n=>`<div data-n="${n.id}" class="nd ${has(n.id)?'have':open_(n)?'can':'no'}${n.id===sel?' sel':''}${n.c>=5?' sup':''}" style="left:${n.x|0}px;top:${n.y|0}px">${has(n.id)?'✓ ':''}${n.n}</div>`).join('')+Object.values(HUB).map(o=>`<div class="hb" style="left:${o.x|0}px;top:${o.y|0}px">${o.n}</div>`).join('');
+ const n=NODE[sel],nm=l=>l.map(i=>NODE[i].n);let info='Arraste para mover, use a roda ou dois dedos para o zoom e toque num nó.';
+ if(n){const req=[n.any&&'um de: '+nm(n.any).join(', '),n.all&&'e também: '+nm(n.all).join(', ')].filter(Boolean).join(' · ')||'núcleo',cd=n.fx&&cdOf(n.id,D_.own);
+  info=`<b>${HUB[n.k].n} · ${n.n}</b><br>${desc(n)}<br>Custo: ${n.c} · Requer ${req} · ${cd>=999?'1 vez por partida':n.fx&&'RKYQU'.includes(n.fx[0])?'Passiva':cd?'Recarga '+cd:'Sem recarga'}${!has(n.id)&&n.fx?` <button data-sk="${n.id}">Adquirir</button>`:''}`}
+ return`<p>Pontos livres: <b>${points()}</b> <button data-reset>Redistribuir</button></p><div id="web"><div><svg width="3600" height="3600">${lines}</svg>${nodes}</div></div><div id="inf">${info}</div>`}
+css.textContent+=`#web{position:relative;height:58vh;overflow:hidden;touch-action:none;cursor:grab;background:#0006;border:1px solid #8b5cf655;border-radius:14px;user-select:none}#web>div{position:absolute;left:0;top:0;width:3600px;height:3600px;transform-origin:0 0}#web svg{position:absolute}#web line{stroke:#8b5cf644;stroke-width:3}#web line.v{stroke:#4ade80;stroke-width:6;stroke-dasharray:14 8;animation:flui 1s linear infinite}@keyframes flui{to{stroke-dashoffset:-22}}
+.nd,.hb{position:absolute;transform:translate(-50%,-50%);text-align:center;border-radius:14px;width:92px;padding:8px 4px;font:600 13px/1.2 system-ui;border:2px solid #8b5cf6;background:#241542}.nd.no{opacity:.4;border-color:#555}.nd.can{border-color:#facc15}.nd.have{background:#15803d;border-color:#4ade80}.nd.sup{border-width:5px;border-radius:50%;padding:22px 4px}.nd.sel{outline:4px solid #fff}.hb{width:130px;padding:26px 4px;font-size:22px;border-radius:50%;background:#4c1d95;border-color:#7dffb2}#inf{margin-top:8px;font-size:14px;line-height:1.6}@media(pointer:coarse){#web line.v{animation:none}}`;
 let aba='j';
 function hub(){let h=document.getElementById('hub');if(!h){h=document.createElement('div');h.id='hub';document.body.append(h)}const i=lvlInfo();
  let c;if(aba==='j')c='<p>Escolha o tempo para buscar um adversário. Suas habilidades valem contra os adversários desta busca.</p><div class="g">'+[['180+2','3 | 2'],['300+0','5 min'],['600+0','10 min'],['900+10','15 | 10']].map(([v,n])=>`<button data-tc="${v}">${n}</button>`).join('')+'</div><p>Contra pessoa real (sem habilidades e sem XP, para ficar justo):</p><button data-on="600+0">Buscar online · 10 min</button>';
- else c=`<p>Pontos livres: <b>${points()}</b> · você ganha 2 por nível</p><div class="g">`+Object.entries(T).map(([k,[n,l]])=>`<div class="c"><h3>${n}</h3>`+l.map(([nm,d],j)=>{const id=k+(j+1),has=D_.own.includes(id),ok=!j||D_.own.includes(k+j);return`${j?'<div class="l"></div>':''}<button class="n${has?' on':ok?'':' lock'}" data-sk="${id}">${has?'✓ ':''}${nm}<small>${d}${l[j][2]&&l[j][2]<999?` Recarga: ${l[j][2]}.`:''} ${has?'':`Custo: ${j+1}`}</small></button>`}).join('')+'</div>').join('')+'</div><p><button data-reset>Redistribuir pontos</button></p>';
+ else c=arvore();
  h.innerHTML=`<div class="w"><div class="top"><h2>SUPER CHESS</h2><button data-x>Fechar</button></div><div>Nível ${i.l} · ${i.x}/${i.need} XP</div><div class="bar"><i style="width:${i.x/i.need*100}%"></i></div><div class="tabs"><button data-a="j" class="${aba==='j'?'on':''}">Jogar</button><button data-a="a" class="${aba==='a'?'on':''}">Árvore de habilidades</button></div>${c}</div>`;
+ if(aba==='a')teia(h);
  h.onclick=async e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
   if('x'in d)return h.remove();if(d.a){aba=d.a;return hub()}if('reset'in d){D_.own=[];save();return hub()}
-  if(d.sk){const id=d.sk,n=+id[1];if(D_.own.includes(id))return;if(n>1&&!D_.own.includes(id[0]+(n-1)))return toast('Libere a habilidade de cima primeiro.');if(points()<n)return toast('Pontos insuficientes: ganhe XP para subir de nível.');D_.own.push(id);save();return hub()}
+  if(d.sk){const n=NODE[d.sk];if(has(n.id))return;if(!open_(n))return toast('Faltam pré-requisitos.');if(points()<n.c)return toast('Pontos insuficientes: ganhe XP para subir de nível.');D_.own.push(n.id);save();return hub()}
   if(d.on){h.remove();window.lobbyFind?lobbyFind(d.on,'super'):toast('Entre na sua conta para jogar online.','err');return}
   if(d.tc){h.innerHTML='<div class="w"><h2>Procurando adversário…</h2><p><button>Cancelar</button></p></div>';let parar=false;h.onclick=ev=>{if(ev.target.closest('button')){parar=true;hub()}};
    await new Promise(r=>setTimeout(r,2000+Math.random()*3000));if(parar)return;h.remove();window.fakeMatch?fakeMatch(d.tc,'super'):toast('Entre na sua conta para jogar.','err')}}}
@@ -3315,11 +3388,12 @@ window.abrirSuper=()=>{aba='j';hub()};
 let chave='',mv_=[];const limpa=()=>document.querySelectorAll('.skm').forEach(e=>e.remove());
 const casa=(q,fn)=>{const e=document.createElement('button'),{r,c}=disp(q);e.className='skm';e.style.cssText=`left:${c*12.5}%;top:${r*12.5}%`;e.onpointerdown=ev=>ev.stopPropagation();e.onclick=ev=>{ev.stopPropagation();fn()};$('board').append(e)};
 function alvos(l){limpa();const fs=[...new Set(l.map(m=>m.f))];if(fs.length>1)return fs.forEach(f=>casa(f,()=>alvos(l.filter(m=>m.f===f))));
- const map=new Map();for(const m of l)for(const q of m.t===m.f?m.k:[m.t])if(!map.has(q)||map.get(q).k.length<m.k.length)map.set(q,m);
+ const as=[...new Set(l.map(m=>m.a))];if(as.length>1)return as.forEach(a=>casa(a,()=>alvos(l.filter(m=>m.a===a))));
+ const map=new Map();for(const m of l)for(const q of m.z!==undefined?[m.z]:m.t===m.f?(m.k.length?m.k:[m.f]):[m.t])if(!map.has(q)||map.get(q).k.length<m.k.length)map.set(q,m);
  map.forEach((m,q)=>casa(q,()=>{limpa();chave='';if(!over&&!rv&&!pend&&legal(S).some(y=>y.u===m.u))doMove(m)}))}
 function barra(){let bar=$('skb');const meu=S&&S.x&&S.x.pk&&S.x.pk[S.turn]&&!over&&!rv&&!(vs&&S.turn===vs.color);
  const k=meu?gid+':'+hist.length:'';if(k===chave)return;chave=k;limpa();if(!bar){bar=document.createElement('div');bar.id='skb';$('board').closest('.stage').append(bar)}
- bar.innerHTML='';if(!meu)return;mv_=legal(S).filter(m=>m.sp==='sk');for(const id of new Set(mv_.map(m=>m.id))){const b=document.createElement('button');b.textContent=T[id[0]][0]+': '+T[id[0]][1][id[1]-1][0];b.onclick=()=>alvos(mv_.filter(m=>m.id===id));bar.append(b)}}
+ bar.innerHTML='';if(!meu)return;mv_=legal(S).filter(m=>m.sp==='sk');for(const id of new Set(mv_.map(m=>m.id))){const b=document.createElement('button');b.textContent=HUB[id[0]].n+': '+NODE[id].n;b.onclick=()=>alvos(mv_.filter(m=>m.id===id));bar.append(b)}}
 const hl=renderHL;renderHL=function(){hl();try{barra()}catch(e){console.warn(e)}};
 })();
 </script>
