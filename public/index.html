@@ -12964,10 +12964,10 @@ body[data-anim=off] .pc.scSpawn,body[data-anim=off] .pc.scTpIn,body[data-anim=of
       const m = ms[0].passo;
       ric1 = m.f;
       if (els[m.f]) place(els[m.f], m.via);
-      lg = [{
-        ...m,
-        real: m
-      }];
+      lg = legal(S).filter(y => y.f === m.f && y.sp === 'sk' && y.id === m.id && y.via === m.via).map(y => ({
+        ...y,
+        real: y
+      }));
       renderHL();
       return
     }
@@ -16124,18 +16124,22 @@ document.addEventListener('pointerdown', e => {
             };
           if (max) w(f, []);
           else
-            /* Ricochete: 2 casas numa diagonal para a frente, bate e volta 1 casa na diagonal oposta
-               (ex.: c2 > b3 > a4 e ricocheteia para b5). Come toda peça inimiga no caminho; peça própria bloqueia. */
-            for (const d of [-1, 1]) {
-              const mid = at(f, F, d),
-                via = mid >= 0 ? at(mid, F, d) : -1,
-                to = via >= 0 ? at(via, F, -d) : -1;
-              if (to < 8 || to > 55 || via < 0) continue;
-              if (![mid, via, to].every(q => empty(q) || foe(q))) continue;
-              add(to, [mid, via, to].filter(foe));
-              const m = out[out.length - 1];
-              m.via = via;
-              m.u += 'v' + E.sq(via)
+            /* Ricochete: 2 casas numa diagonal qualquer (frente ou trás), bate e anda 1 casa em outra diagonal ligada
+               a essa casa (a oposta, a que continua... qualquer uma, menos voltar pelo mesmo caminho).
+               Come toda peça inimiga no caminho; peça própria bloqueia. Sem limite de usos. */
+            for (const [a1, d1] of DG) {
+              const mid = at(f, a1, d1),
+                via = mid >= 0 ? at(mid, a1, d1) : -1;
+              if (via < 0 || !(empty(mid) || foe(mid)) || !(empty(via) || foe(via))) continue;
+              for (const [a2, d2] of DG) {
+                if (a2 === -a1 && d2 === -d1) continue;
+                const to = at(via, a2, d2);
+                if (to < 8 || to > 55 || !(empty(to) || foe(to))) continue;
+                add(to, [mid, via, to].filter(foe));
+                const m = out[out.length - 1];
+                m.via = via;
+                m.u += 'v' + E.sq(via)
+              }
             }
         } else if (kind === 'G') {
           const seen = new Set();
@@ -16492,7 +16496,7 @@ document.addEventListener('pointerdown', e => {
     return {
       J: `Move ${A[a]}, ${cap[m]}.`,
       H: `Avança ${A[a]} (caminho livre), ${cap[m]}.`,
-      C: +a ? `${a} capturas diagonais em sequência.` : 'Avança 2 casas numa diagonal, ricocheteia e anda 1 casa na diagonal oposta, comendo toda peça inimiga que estiver no caminho. Escolha uma casa de cada vez.',
+      C: +a ? `${a} capturas diagonais em sequência.` : 'Anda 2 casas numa diagonal (para a frente ou para trás), ricocheteia e anda 1 casa em outra diagonal ligada a essa casa, comendo toda peça inimiga no caminho. Sem limite de usos. Escolha uma casa de cada vez.',
       G: 'Dois saltos em L no mesmo turno.',
       T: ['Teleporta para uma casa vazia.', 'Teleporta sobre um inimigo e o destrói.', 'Teleporta para qualquer casa, comendo o que houver.'][a],
       B: `Raio ${A[a]}: destrói até ${m} inimigos numa direção.`,
