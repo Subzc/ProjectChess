@@ -243,7 +243,7 @@ body[data-anim=off] .md,body[data-anim=off] #ov.on,body[data-anim=off] #board.st
  .gbox{padding:24px 20px}
 }
 </style>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2381b64c'/%3E%3Cg fill='white'%3E%3Ccircle cx='16' cy='10' r='5'/%3E%3Cpath d='M11 15h10l-2 2 3 8H10l3-8zM8 25h16v3H8z'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%2381b64c'/%3E%3Cpath fill='%23f8f8f8' stroke='%234b4846' stroke-width='2' stroke-linejoin='round' d='M13 38C13 31 21 28.5 23 22.5C20 24.5 17 24 14.5 25.5C13 28.5 10 30 7.5 28C5 26.5 4.5 23.5 6.5 21C9 18 11 14 13.500 11.500C15 9.500 17 8.500 19 8.500L20.500 3.500L25.500 8C35 9 41.500 17 41.500 27C41.500 32 39.500 35 38.500 38Z'/%3E%3Cpath fill='%23c9c7c5' d='M27 9.5C35 11.5 40 18 40 27C40 31.500 38.500 34.500 37.500 37H30C33 33 34.500 28 34.500 23C34.500 17 31.500 12 27 9.500Z'/%3E%3Ccircle fill='%234b4846' cx='17' cy='15.500' r='1.800'/%3E%3Ccircle fill='%234b4846' cx='8.500' cy='24' r='1.100'/%3E%3Crect fill='%23f8f8f8' stroke='%234b4846' stroke-width='2' x='9.500' y='37.500' width='32' height='7' rx='2.500'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>:root{--sans:Manrope,system-ui,sans-serif!important;--serif:Manrope,system-ui,sans-serif!important}
 .sub{display:none;flex-direction:column;padding-left:38px}.sub.open{display:flex}nav .sub button{font-size:14px;padding:8px 10px}
@@ -296,10 +296,13 @@ Worker.prototype.postMessage=function(m,...r){if(typeof m==='string'){if(!vistos
 const si=window.setInterval.bind(window),ci=window.clearInterval.bind(window);window.setInterval=(fn,ms,...a)=>{if(typeof fn!=='function')return si(fn,ms);const id=++n;f[id]=()=>fn(...a);w.postMessage({id,ms:ms||0});return id};window.clearInterval=id=>{if(id>=1e6){delete f[id];w.postMessage({id,c:1})}else ci(id)}}catch(e){}}</script>
 <style>/* o tabuleiro não desliza quando a barra de rolagem aparece ou some entre os turnos */
 html{scrollbar-gutter:stable}</style>
+<style>/* cavalo da logo */
+.logo .i{width:34px;height:34px}.hlogo b svg{width:27px;height:27px;stroke:none}</style>
 </head>
 
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-cavalo" viewBox="0 0 48 48"><path fill="#f8f8f8" stroke="#4b4846" stroke-width="2" stroke-linejoin="round" d="M13 38C13 31 21 28.5 23 22.5C20 24.5 17 24 14.5 25.5C13 28.5 10 30 7.5 28C5 26.5 4.5 23.5 6.5 21C9 18 11 14 13.500 11.500C15 9.500 17 8.500 19 8.500L20.500 3.500L25.500 8C35 9 41.500 17 41.500 27C41.500 32 39.500 35 38.500 38Z"/><path fill="#c9c7c5" d="M27 9.5C35 11.5 40 18 40 27C40 31.500 38.500 34.500 37.500 37H30C33 33 34.500 28 34.500 23C34.500 17 31.500 12 27 9.500Z"/><circle fill="#4b4846" cx="17" cy="15.500" r="1.800"/><circle fill="#4b4846" cx="8.500" cy="24" r="1.100"/><rect fill="#f8f8f8" stroke="#4b4846" stroke-width="2" x="9.500" y="37.500" width="32" height="7" rx="2.500"/></symbol>
 <symbol id="i-pawn" viewBox="0 0 24 24"><circle cx="12" cy="6.5" r="3.2"/><path d="M9 11.5h6M9.8 11.5 8.2 18h7.6l-1.6-6.5M6.5 21h11"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
@@ -324,7 +327,7 @@ html{scrollbar-gutter:stable}</style>
 <symbol id="i-last" viewBox="0 0 24 24"><path d="m13 17 5-5-5-5M6 17l5-5-5-5"/></symbol>
 <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 2 2s2-3 1-7z"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5l3 2M10 2h4"/></symbol><symbol id="i-hand" viewBox="0 0 24 24"><path d="M3 8l4-3 5 3 5-3 4 3v7l-9 6-9-6zM8 12l4-4 5 6"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 3h10v11H3z"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10"/></symbol><symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/></symbol><symbol id="i-thumb" viewBox="0 0 24 24"><path d="M7 11v10H3V11zM7 11l5-8c3 0 2 4 2 6h6l-2 12H7"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6z"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol></defs></svg>
 <div id="side">
-  <span class="brand"><span class="logo"><svg class="i"><use href="#i-pawn"/></svg></span><span class="wm">ProjectChess</span></span>
+  <span class="brand"><span class="logo"><svg class="i"><use href="#i-cavalo"/></svg></span><span class="wm">ProjectChess</span></span>
   <nav aria-label="Principal">
     <button class="on" id="bPlay"><svg class="i"><use href="#i-home"/></svg><span>Jogar</span></button>
     <button id="bAnN"><svg class="i"><use href="#i-search"/></svg><span>Análise</span></button>
@@ -914,7 +917,7 @@ function syncGate(){const g=$('gate');if(!g)return;const C=cl(),ok=!REQUIRE_LOGI
  if(C&&C.ready)gateFail=false;if(!ok&&$('ov').classList.contains('on'))closeModal();
  const k=gateFail?'fail':!C||!C.ready?'load':!C.configured?'cfg':'form:'+gateMode;
  if(k===gateKey)return;gateKey=k;renderGate(k,C)}
-function renderGate(k,C){const b=$('gBox'),head='<div class="gbrand"><span class="logo"><svg class="i"><use href="#i-pawn"/></svg></span><span class="wm">ProjectChess</span></div>';
+function renderGate(k,C){const b=$('gBox'),head='<div class="gbrand"><span class="logo"><svg class="i"><use href="#i-cavalo"/></svg></span><span class="wm">ProjectChess</span></div>';
  if(k==='load'){b.innerHTML=head+'<h1 id="gT">Carregando…</h1><div class="ld" style="justify-content:center">Conectando ao serviço de contas</div>';return}
  if(k==='fail'){b.innerHTML=head+'<h1 id="gT">Sem conexão com as contas</h1><p class="sub">O serviço de contas não carregou. Abra o site por um servidor (http://localhost), confira a internet e o arquivo js/cloud.js.</p><button class="pri" id="gRetry">Tentar de novo</button>';$('gRetry').onclick=()=>location.reload();return}
  if(k==='cfg'){b.innerHTML=head+'<h1 id="gT">Login indisponível</h1><p class="sub">Firebase não configurado. Cole o <code>firebaseConfig</code> do seu projeto em <code>js/firebase-config.js</code> e recarregue a página.</p>';return}
@@ -2179,7 +2182,7 @@ function streak(d){const ds=new Set(d.h.map(g=>new Date(g.at).toDateString()));l
 async function renderHome(){const d=load(),C=cl(),av=await idb(uid()+'av'),h=$('home'),sk=streak(d),mine=d.h.filter(g=>g.color),n={V:0,E:0,D:0};mine.forEach(g=>n[resOf(g)]++);
  const rows=d.h.slice(0,3).map((g,i)=>{const r=resOf(g);return`<button class="hg" data-g="${i}"><i class="${r}">${r||'•'}</i><span>${g.mode==='bot'?esc(nomeAdv(g))+' '+g.botElo:'Dois jogadores'}<small>${lbl(g.tc)} · ${Math.ceil(g.moves.length/2)} lances · ${new Date(g.at).toLocaleDateString('pt-BR')}${g.delta!=null?` · ${g.delta>0?'+':''}${g.delta} Elo`:''}</small></span>${I('go','go2')}</button>`}).join('');
  h.innerHTML=`<div class="hh"><div class="l"><button class="hav" id="hAv" aria-label="Perfil">${av?`<img src="${av}" alt="">`:I('user')}</button><span class="stk${sk?' hot':''}">${I('flame')}${sk}</span></div>
-  <span class="hlogo"><b>${I('pawn')}</b>ProjectChess</span>
+  <span class="hlogo"><b><svg viewBox="0 0 48 48"><use href="#i-cavalo"/></svg></b>ProjectChess</span>
   <div class="r"><button class="hic" id="hRk" aria-label="Ranking">${I('chart')}</button><button class="hic" id="hSt" aria-label="Configurações">${I('sl')}</button></div></div>
  <button class="hbn" id="hBn"><span>${mini('r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R')}</span><span><span class="tag">STOCKFISH</span><strong>Desafie o Stockfish, de 100 a 3200 de Elo</strong></span></button>
  <div class="hrow"><button class="hc big" id="hTr"><h3>Treino</h3><span class="pw2">${pieceImg('N')}</span><small>${mine.filter(g=>g.mode==='bot').length} partidas contra bots</small><span class="gb">Jogue!</span></button>
