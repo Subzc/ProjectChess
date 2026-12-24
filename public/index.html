@@ -4325,10 +4325,69 @@ const Bot = Object.assign({}, Eng, {
   urls: BOT_URLS,
   tmo: 150000
 }); // worker separado da análise: opções de força não vazam para ela
+/* motor simples de reserva: material em 2 camadas (meu lance e a melhor captura do adversário), com erro proporcional ao Elo */
+function botSimples(s, elo, L) {
+  const V = {
+      p: 1,
+      n: 3,
+      b: 3,
+      r: 5,
+      q: 9,
+      k: 0
+    },
+    me = s.turn,
+    mat = (b, c) => {
+      let t = 0;
+      for (const v of b)
+        if (v) t += (colorOf(v) === c ? 1 : -1) * V[v.toLowerCase()];
+      return t
+    };
+  if (Math.random() < Math.max(0, (2600 - elo) / 2600) * .45) return L[Math.random() * L.length | 0];
+  const base = mat(s.b, me);
+  let c1 = L.map(m => {
+    let n;
+    try {
+      n = apply(s, m)
+    } catch (e) {
+      return null
+    }
+    return {
+      m,
+      n,
+      v: mat(n.b, me) - base + Math.random() * .3
+    }
+  }).filter(Boolean).sort((a, b) => b.v - a.v).slice(0, 10);
+  for (const c of c1) {
+    let worst = 0;
+    try {
+      const R = legal(c.n);
+      if (!R.length) {
+        c.v += inCheck(c.n) ? 100 : -5;
+        continue
+      }
+      for (const r of R) {
+        const n2 = apply(c.n, r),
+          d = mat(n2.b, me) - mat(c.n.b, me);
+        if (d < worst) worst = d
+      }
+    } catch (e) {}
+    c.v += worst
+  }
+  c1.sort((a, b) => b.v - a.v);
+  return c1.length ? c1[0].m : L[0]
+}
 async function botPick(s, elo, color, clkMs) {
   const L = legal(s);
   if (L.length === 1) return L[0];
-  await Bot.init();
+  if (Bot.dead) return botSimples(s, elo, L);
+  try {
+    await Bot.init()
+  } catch (e) {
+    /* sem o Stockfish (arquivos engine/ ausentes ou site aberto por file://): o adversário continua jogando com um motor simples */
+    Bot.dead = 1;
+    toast('Stockfish não carregou: o adversário está jogando com o motor simples. Abra o site pela pasta que tem engine/ (servidor HTTP) para usar o Stockfish.', 'err');
+    return botSimples(s, elo, L)
+  }
   const send = c => Bot.w.postMessage(c);
   if (elo > ELO_MAX) { // 3200: força máxima, sem o limitador de Elo e com mais tempo (respeitando o relógio)
     if (!Bot.hset) {
