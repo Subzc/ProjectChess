@@ -294,6 +294,8 @@ Worker.prototype.postMessage=function(m,...r){if(typeof m==='string'){if(!vistos
  return pm.call(this,m,...r)}})();</script>
 <script>if(location.hash.startsWith('#espelho')){try{const w=new Worker(URL.createObjectURL(new Blob(['const t={};onmessage=e=>{const d=e.data;if(d.c){clearInterval(t[d.id]);delete t[d.id]}else t[d.id]=setInterval(()=>postMessage(d.id),d.ms)}'],{type:'text/javascript'}))),f={};let n=1e6;w.onmessage=e=>{const x=f[e.data];x&&x()};
 const si=window.setInterval.bind(window),ci=window.clearInterval.bind(window);window.setInterval=(fn,ms,...a)=>{if(typeof fn!=='function')return si(fn,ms);const id=++n;f[id]=()=>fn(...a);w.postMessage({id,ms:ms||0});return id};window.clearInterval=id=>{if(id>=1e6){delete f[id];w.postMessage({id,c:1})}else ci(id)}}catch(e){}}</script>
+<style>/* o tabuleiro não desliza quando a barra de rolagem aparece ou some entre os turnos */
+html{scrollbar-gutter:stable}</style>
 </head>
 
 <body>
