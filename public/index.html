@@ -12835,6 +12835,41 @@ body[data-anim=off] .pc.scSpawn,body[data-anim=off] .pc.scTpIn,body[data-anim=of
     qxCancel();
     desel0()
   };
+  /* botão do meio (roda) na peça: mostra os lances das habilidades dela */
+  board.addEventListener('mousedown', e => {
+    if (e.button === 1) e.preventDefault();
+  });
+  board.addEventListener('pointerdown', e => {
+    if (e.button !== 1 || !ATIVO()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (menuOn || over || pend || rv || (vs && S.turn !== vs.color)) return;
+    const q = sqAt(e);
+    if (q < 0 || !S.b[q] || colorOf(S.b[q]) !== S.turn) return;
+    armado = '';
+    deselect();
+    sel = q;
+    const L = [];
+    const todos = legal(S).filter(m => m.f === q && m.sp === 'sk' && !'MW'.includes((window.scTipo && scTipo(m.id)) || ''));
+    todos.sort((a, b) => b.k.length - a.k.length);
+    for (const m of todos) {
+      const alvos = m.via !== undefined ? [m.via] : m.z !== undefined ? [m.z] : m.t === m.f ? m.k : [m.t];
+      for (const t of alvos)
+        if (!L.some(y => y.t === t)) L.push(m.via !== undefined ? {
+          ...m,
+          t,
+          passo: m
+        } : {
+          ...m,
+          t,
+          real: m
+        });
+    }
+    lg = L;
+    renderHL();
+    if (!L.length) toast('Essa peça não tem habilidade com alvo agora.', 'err');
+  }, true);
+
   attempt = function(ms) {
     if (!ATIVO() || !ms[0]) return att0(ms);
     if (ms[0].passo) {
