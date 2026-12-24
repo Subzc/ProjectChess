@@ -597,6 +597,19 @@ body[data-anim=on] .chk {
   }
 }
 
+.ric {
+  background: rgba(139, 77, 214, .62);
+  box-shadow: inset 0 0 0 .5cqw rgba(88, 36, 158, .85)
+}
+
+.ric.cap::after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 1cqw solid rgba(255, 255, 255, .8)
+}
+
 .dot::after {
   content: "";
   position: absolute;
@@ -2984,7 +2997,11 @@ function renderHL() {
     const X = rv ? st[rv.i] : S;
     if (inCheck(X)) box(kingSq(X, X.turn), 'chk')
   }
-  for (const m of lg) box(m.t, S.b[m.t] || m.e ? 'ring' : 'dot');
+  for (const m of lg) {
+    /* ricochete do peão (Super Chess): casas do 1º e do 2º salto em quadrado roxo */
+    const r = m.passo || m;
+    box(m.t, r.sp === 'sk' && r.via !== undefined ? 'ric' + (S.b[m.t] ? ' cap' : '') : S.b[m.t] || m.e ? 'ring' : 'dot')
+  }
   if (pre) pre.forEach(m => {
     box(m.f, 'pre');
     box(m.t, 'pre')
@@ -12538,6 +12555,7 @@ body.nevoa:not(.rv) #moves {
 .scS.qxT::before{background:#ff5fa8cc;box-shadow:0 0 10px #ff5fa8}
 .scS.cand::before{content:"";position:absolute;inset:6%;border-radius:8px;box-shadow:inset 0 0 0 3px #b57bff,0 0 12px #b57bff;animation:scPulse 1.2s ease-in-out infinite}
 .scS.skT::before{content:"";position:absolute;inset:6%;border-radius:8px;border:3px solid #4ade80;background:#4ade8033}
+.scS.skT.rc::before{border-color:#a855f7;background:#a855f755}
 .scS.orig::before{content:"";position:absolute;inset:0;background:#ff5fa833;box-shadow:inset 0 0 0 2px #ff5fa8}
 @keyframes scPulse{50%{transform:scale(1.18);opacity:.8}}
 @keyframes scFort{50%{filter:brightness(1.6)}}
@@ -12656,7 +12674,7 @@ body[data-anim=off] .pc.scSpawn,body[data-anim=off] .pc.scTpIn,body[data-anim=of
       for (const m of lg) h += `<div class="scS ${SP[armado]}T" style="${pos(m.t)}"></div>`
     }
     for (const m of lg)
-      if (m.real || m.passo) h += `<div class="scS skT" style="${pos(m.t)}"></div>`;
+      if (m.real || m.passo) h += `<div class="scS skT${(m.passo||m.real).via!==undefined&&(m.passo||m.real).sp==='sk'?' rc':''}" style="${pos(m.t)}"></div>`;
     if (qx) h += `<div class="scS orig" style="${pos(qx.f)}"></div>`;
     const fx = $('scfx');
     if (fx._h !== h || !fx.firstChild) {
