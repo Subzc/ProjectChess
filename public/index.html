@@ -3275,8 +3275,17 @@ const UNI=['Recarga Reduzida=U,Energia Extra,Poder Inicial','Especialização,Re
 const NODE={},EDGE=[],HUB={},add=(id,n,fx,cost,x,y,k)=>NODE[id]={id,n,fx,c:cost,x,y,k,req:[]},lk=(a,b,need)=>{EDGE.push([a,b]);if(need!==undefined)NODE[b][need?'all':'any']=(NODE[b][need?'all':'any']||[]).concat(a)};
 [...Object.entries(DATA),['u',['Universal',...UNI]]].forEach(([k,[nome,...br]],pi)=>{const u=k==='u',a=(pi*60-90)*Math.PI/180,cx=1800+(u?0:1150*Math.cos(a)),cy=1800+(u?0:1150*Math.sin(a));HUB[k]={n:nome,x:cx,y:cy};
  let prev;const ids=br.map((t,b)=>t.split(',').map((it,d)=>{const[h,fx]=it.split('='),[n,old]=h.split('@'),id=old||k+'_'+b+d,g=b*Math.PI/2+Math.PI/4,r=105+d*105,w=g+(d%2?.13:-.13);
-   add(id,n,fx,old?+old[1]:[1,2,3,3,5][d],cx+r*Math.cos(w),cy+r*Math.sin(w),k);if(d)lk(prev,id,0);else EDGE.push(['#'+k,id]);prev=id;return id}));
+   add(id,n,fx,old?+old[1]:[1,2,3,3,5][d],cx+r*Math.cos(w),cy+r*Math.sin(w),k);NODE[id].bi=b;NODE[id].di=d;if(d)lk(prev,id,0);else EDGE.push(['#'+k,id]);prev=id;return id}));
  ids.forEach((l,b)=>{const o=ids[(b+1)%ids.length];if(l[1]&&o[1]){lk(l[1],o[1],0);lk(o[1],l[1],0)}if(l[4]&&o[2])lk(o[2],l[4],1)})});
+/* ===== TEIA CIRCULAR: posições, anéis e ligações híbridas (a lógica de desbloqueio segue a mesma) ===== */
+const SZ=2800,C0=1400,COL={p:'#ff8a5b',n:'#4ec3ff',b:'#c77dff',r:'#ffd166',q:'#ff5d8f',k:'#5eead4',u:'#f1f5f9'},GL={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'},NM={p:'PEÃO',n:'CAVALO',b:'BISPO',r:'TORRE',q:'RAINHA',k:'REI',u:'UNIVERSAL'},RING=[],SEQ=[],RR=d=>250+d*210;
+(()=>{const PU={p:0,b:1,q:2,k:3};['p','n','b','r','q','k'].forEach(k=>{for(let b=0;b<4;b++)SEQ.push([k,b]);if(k in PU)SEQ.push(['u',PU[k]])});
+ const N=SEQ.length,ang=i=>(-90+i*360/N)*Math.PI/180,idx={};SEQ.forEach(([k,b],i)=>idx[k+b]=i);
+ Object.values(NODE).forEach(n=>{const i=idx[n.k+n.bi],a=ang(i),r=RR(n.di)+(i%2?34:-34);n.x=C0+r*Math.cos(a);n.y=C0+r*Math.sin(a);n.a=a});
+ ['p','n','b','r','q','k'].forEach(k=>{const a=ang(idx[k+'0']+1.5);HUB[k].x=C0+135*Math.cos(a);HUB[k].y=C0+135*Math.sin(a);HUB[k].a=a});HUB.u.x=HUB.u.y=C0;
+ const by={};Object.values(NODE).forEach(n=>{(by[n.k+n.bi]=by[n.k+n.bi]||[])[n.di]=n.id});
+ for(let i=0;i<N;i++){const A=SEQ[i],B=SEQ[(i+1)%N],sa=by[A[0]+A[1]]||[],sb=by[B[0]+B[1]]||[],cross=A[0]!==B[0];
+  for(let d=0;d<5;d++)if(sa[d]&&sb[d]){RING.push([sa[d],sb[d]]);if(cross&&(d===1||d===2)){lk(sa[d],sb[d],0);lk(sb[d],sa[d],0)}}}})();
 const lvlInfo=()=>{let l=1,x=D_.xp;while(x>=100+25*(l-1)){x-=100+25*(l-1);l++}return{l,x,need:100+25*(l-1)}};
 const points=()=>lvlInfo().l*2-1-D_.own.reduce((a,id)=>a+(NODE[id]?NODE[id].c:0),0);
 const DG=[[1,1],[1,-1],[-1,1],[-1,-1]],OR=[[1,0],[-1,0],[0,1],[0,-1]],ALL=DG.concat(OR),L=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
@@ -3352,9 +3361,10 @@ const desc=n=>{const f_=(n.fx||'').split(' '),k_=f_[0],a_=f_[1];
  const uni={u_01:'Todas as recargas −1 turno.',u_02:'Começa com rainha e torres protegidas.',u_10:'+25% de XP no Super Chess.',u_21:'Depois de 15 turnos, recargas −1.',u_30:'Habilidades de uso único podem ser usadas 2 vezes.'};if(uni[n.id])return uni[n.id];const[k,a,m]=n.fx.split(' '),A={side:'para os lados',back:'na diagonal para trás',dfwd:'na diagonal para a frente',fwd:'para a frente',two:'2 casas em linha',charge:'3 casas à frente',adj:'1 casa em volta',diag:'na diagonal',orth:'em linha reta',knight:'como um cavalo',long:'em salto longo 3×2',camel:'em salto 3×1',orth2:'2 casas em linha',all5:'exatamente 4 casas',adj2:'2 casas em volta',all:'em todas as direções'},cap=['sem capturar','só capturando','andando ou capturando'];
  return{J:`Move ${A[a]}, ${cap[m]}.`,H:`Avança ${A[a]} (caminho livre), ${cap[m]}.`,C:`${a} capturas diagonais em sequência.`,G:'Dois saltos em L no mesmo turno.',T:['Teleporta para uma casa vazia.','Teleporta sobre um inimigo e o destrói.','Teleporta para qualquer casa, comendo o que houver.'][a],B:`Raio ${A[a]}: destrói até ${m} inimigos numa direção.`,X:`Destrói todos os inimigos ${A[a]}, de uma vez.`,A:`Destrói até ${m} inimigos num raio de ${a}.`,F:+a?`Protege aliados num raio de ${a} por 2 turnos.`:'Protege a própria peça por 2 turnos (no rei, não tem efeito).',S:'Troca de lugar com uma peça aliada.',D:`Atropela de 2 a ${a} inimigos em linha.`,U:n.id==='u_20'?'+25% de XP no Super Chess.':'Todas as recargas −1 turno (mínimo 1).'}[k]};
 function teia(h){const box=h.querySelector('#web'),lay=box.querySelector('.lay'),pt=new Map();let moved=0,dist=0;
- const put=()=>lay.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.z})`;
- if(!V.z){V.z=Math.max(.3,Math.min(box.clientWidth,box.clientHeight)/880);V.x=box.clientWidth/2-600*V.z;V.y=box.clientHeight/2-600*V.z}put();
- const zoom=(f,cx,cy)=>{const z=Math.min(1.6,Math.max(.12,V.z*f));V.x=cx-(cx-V.x)*z/V.z;V.y=cy-(cy-V.y)*z/V.z;V.z=z;put()};
+ const put=()=>{lay.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.z})`;lay.classList.toggle('far',V.z<.55)};
+ if(!V.z){V.z=Math.max(.08,Math.min(box.clientWidth,box.clientHeight)/2750);V.x=box.clientWidth/2-1400*V.z;V.y=box.clientHeight/2-1400*V.z}put();
+ const zoom=(f,cx,cy)=>{const z=Math.min(2.4,Math.max(.08,V.z*f));V.x=cx-(cx-V.x)*z/V.z;V.y=cy-(cy-V.y)*z/V.z;V.z=z;put()};
+ window.zwb=f=>zoom(f,box.clientWidth/2,box.clientHeight/2);
  const rel=e=>{const r=box.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  box.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.15:.87,...rel(e))};
  box.onpointerdown=e=>{pt.set(e.pointerId,rel(e));if(pt.size===1)moved=0;dist=0};
@@ -3362,15 +3372,19 @@ function teia(h){const box=h.querySelector('#web'),lay=box.querySelector('.lay')
   if(pt.size===2){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(dist)zoom(d/dist,(a[0]+b[0])/2,(a[1]+b[1])/2);dist=d;moved=9}
   else{V.x+=n[0]-o[0];V.y+=n[1]-o[1];moved+=Math.abs(n[0]-o[0])+Math.abs(n[1]-o[1]);put()}};
  box.onpointerup=box.onpointercancel=box.onpointerleave=e=>{const tap=e.type==='pointerup'&&moved<8&&pt.has(e.pointerId);pt.delete(e.pointerId);if(tap){const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-n]');if(el){sel=el.dataset.n;window.beep&&beep(520,.09,.12);hub()}}}}
-let cur='p';
-function arvore(){const hb=HUB[cur],X=v=>v-hb.x+600|0,Y=v=>v-hb.y+600|0,pos=id=>id[0]==='#'?hb:NODE[id],list=Object.values(NODE).filter(n=>n.k===cur);
- const lines=EDGE.filter(([a,b])=>NODE[b].k===cur).map(([a,b])=>{const p=pos(a),q=pos(b);return`<line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(q.x)}" y2="${Y(q.y)}" class="${has(b)&&(a[0]==='#'||has(a))?'v':''}"/>`}).join('');
- const nodes=list.map(n=>`<div data-n="${n.id}" class="nd ${has(n.id)?'have':open_(n)?'can':'no'}${n.id===sel?' sel':''}${n.c>=5?' sup':''}" style="left:${X(n.x)}px;top:${Y(n.y)}px"><span>${n.n}</span><small>${has(n.id)?'✓':n.c+' pt'}</small></div>`).join('')+`<div class="hb">${hb.n}</div>`;
- const tabs=Object.keys(HUB).map(k=>`<button data-p="${k}" class="${k===cur?'on':''}">${HUB[k].n} <small>${D_.own.filter(i=>i[0]===k).length}</small></button>`).join('');
- const n=NODE[sel],nm=l=>l.map(i=>NODE[i].n);let info='<span class="mut">Arraste para mover, use a roda ou dois dedos para o zoom e toque num nó.</span>';
- if(n&&n.k===cur){const req=[n.any&&'um de: '+nm(n.any).join(', '),n.all&&'e também: '+nm(n.all).join(', ')].filter(Boolean).join(' · ')||'núcleo',cd=n.fx&&cdOf(n.id,D_.own);
-  info=`<b>${n.n}</b><p>${desc(n)}</p><small class="mut">Custo ${n.c} · Requer ${req} · ${cd>=999?'1 vez por partida':'RKYQU'.includes(n.fx[0])?'Passiva':cd?'Recarga '+cd:'Sem recarga'}</small>${has(n.id)?'':`<button class="go" data-sk="${n.id}">Adquirir</button>`}`}
- return`<div class="pt">Pontos livres: <b>${points()}</b><button data-reset>Redistribuir</button></div><div class="pcs_">${tabs}</div><div id="web"><div>${'<i></i>'.repeat(14)}</div><div class="lay"><svg width="1200" height="1200">${lines}</svg>${nodes}</div></div><div class="bx" id="inf">${info}</div>`}
+function arvore(){const P=id=>id==='#core'||id==='#u'?{x:C0,y:C0}:id[0]==='#'?HUB[id.slice(1)]:NODE[id],kc=id=>id[0]==='#'?id.slice(1):NODE[id].k,vis=new Set();
+ let g='',rg='',ed='';[0,1,2,3,4].forEach(d=>g+=`<circle class="g" cx="${C0}" cy="${C0}" r="${RR(d)}"/>`);
+ SEQ.forEach((_,i)=>{const a=(-90+i*360/SEQ.length)*Math.PI/180;g+=`<line class="g" x1="${C0}" y1="${C0}" x2="${C0+1150*Math.cos(a)|0}" y2="${C0+1150*Math.sin(a)|0}"/>`});
+ const ln=(a,b,on,c)=>{const k=[a,b].sort().join('>');if(vis.has(k))return'';vis.add(k);const p=P(a),q=P(b);return`<line x1="${p.x|0}" y1="${p.y|0}" x2="${q.x|0}" y2="${q.y|0}" class="${on?'v':''}" style="--c:${c}"/>`};
+ EDGE.forEach(([a,b])=>{ed+=ln(a,b,has(b)&&(a[0]==='#'||has(a)),COL[NODE[b].k])});
+ ['p','n','b','r','q','k'].forEach(k=>ed+=ln('#core','#'+k,D_.own.some(i=>i[0]===k),COL[k]));
+ RING.forEach(([a,b])=>{const k=[a,b].sort().join('>');if(vis.has(k))return;const p=NODE[a],q=NODE[b],r=Math.hypot(p.x-C0,p.y-C0)/2+Math.hypot(q.x-C0,q.y-C0)/2;rg+=`<path class="rg ${has(a)&&has(b)?'v':''}" style="--c:${COL[p.k]}" d="M${p.x|0} ${p.y|0}A${r|0} ${r|0} 0 0 1 ${q.x|0} ${q.y|0}"/>`});
+ const nodes=Object.values(NODE).map(n=>`<div data-n="${n.id}" class="wn ${has(n.id)?'have':open_(n)?'can':'no'}${n.fx?'':' soon'}${n.c>=5?' sup':''}${n.id===sel?' sel':''}" style="left:${n.x|0}px;top:${n.y|0}px;--c:${COL[n.k]}"><b>${has(n.id)?'✓':n.c}</b><span class="lb">${esc(n.n)}</span></div>`).join('');
+ const hubs=['p','n','b','r','q','k'].map(k=>`<div class="wh" style="left:${HUB[k].x|0}px;top:${HUB[k].y|0}px;--c:${COL[k]}">${GL[k]}</div><div class="ws" style="left:${C0+1300*Math.cos(HUB[k].a)|0}px;top:${C0+1300*Math.sin(HUB[k].a)|0}px;--c:${COL[k]}">${NM[k]}</div>`).join('')+SEQ.map(([k,b],i)=>{if(k!=='u')return'';const a=(-90+i*360/SEQ.length)*Math.PI/180;return`<div class="ws sm" style="left:${C0+1290*Math.cos(a)|0}px;top:${C0+1290*Math.sin(a)|0}px;--c:${COL.u}">${NM.u}</div>`}).join('')+'<div class="wc">SUPER<br>CHESS</div>';
+ const n=NODE[sel],nm=l=>l.map(i=>NODE[i].n);let info='<span class="mut">Arraste para mover, use a roda ou dois dedos para o zoom e toque num nó. Do centro para fora as habilidades ficam mais fortes.</span>';
+ if(n){const req=[n.any&&'um de: '+nm(n.any).join(', '),n.all&&'e também: '+nm(n.all).join(', ')].filter(Boolean).join(' · ')||'núcleo',cd=n.fx&&cdOf(n.id,D_.own);
+  info=`<b style="color:${COL[n.k]}">${esc(n.n)}</b> <small class="mut">${NM[n.k]}</small><p>${n.fx?desc(n):'Em breve: esta habilidade ainda está em desenvolvimento.'}</p><small class="mut">Custo ${n.c} · Requer ${req}${n.fx?' · '+(cd>=999?'1 vez por partida':'RKYQU'.includes(n.fx[0])?'Passiva':cd?'Recarga '+cd:'Sem recarga'):''}</small>${has(n.id)||!n.fx?'':`<button class="go" data-sk="${n.id}">Adquirir</button>`}`}
+ return`<div class="pt">Pontos livres: <b>${points()}</b><span style="flex:1"></span><button data-zo="1">−</button><button data-zi="1">+</button><button data-ctr="1">Centralizar</button><button data-reset>Redistribuir</button></div><div class="leg"><i class="have"></i>Desbloqueada <i class="can"></i>Disponível <i class="no"></i>Bloqueada <i class="soon"></i>Em breve</div><div id="web"><div>${'<i></i>'.repeat(14)}</div><div class="lay"><svg width="${SZ}" height="${SZ}">${g}${rg}${ed}</svg>${hubs}${nodes}</div></div><div class="bx" id="inf">${info}</div>`}
 css.textContent=`#hub{max-width:920px;margin:0 auto;color:var(--ink)}#hub button{font:700 14px var(--sans);color:var(--ink);background:var(--raise);border:0;border-bottom:3px solid #0005;border-radius:8px;padding:11px 14px;cursor:pointer}#hub button:hover{background:var(--raise2)}
 #hub button.on,#hub button.go{background:var(--acc);color:var(--onacc)}#hub .mut{color:var(--mut)}#hub .top,#hub .pt{display:flex;gap:10px;align-items:center}#hub h2{flex:1;margin:0}#hub .bar{height:8px;background:var(--panel);border-radius:4px;margin:8px 0}#hub .bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
 #hub .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#hub .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}#hub .pcs_{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
@@ -3383,6 +3397,20 @@ css.textContent=`#hub{max-width:920px;margin:0 auto;color:var(--ink)}#hub button
 #inf{margin-top:10px;line-height:1.5}#inf p{margin:6px 0}#inf button{display:block;margin-top:10px}
 #skb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#skb button{font:700 13px var(--sans);color:var(--ink);background:var(--raise);border:1px solid var(--acc);border-radius:8px;padding:9px}.skm{position:absolute;width:12.5%;height:12.5%;z-index:40;border:3px solid var(--acc2);background:#81b64c66;border-radius:8px;padding:0;cursor:pointer}
 body[data-anim=off] #web i,body[data-anim=off] #web line,body[data-anim=off] .nd{animation:none}@media(pointer:coarse){#web line.v,.nd.can{animation:none}#web i:nth-child(n+8){display:none}}`;
+css.textContent+=`#web{height:min(74vh,820px)}#web .lay{width:2800px;height:2800px}#web svg{width:2800px;height:2800px}
+#web .g{stroke:#ffffff14;stroke-width:2;fill:none}#web circle.g{stroke-dasharray:4 14}#web .rg{fill:none;stroke:#ffffff1f;stroke-width:3}#web .rg.v{stroke:var(--c);stroke-width:4;opacity:.85}
+#web line:not(.g){stroke:#ffffff29;stroke-width:3}#web line.v{stroke:var(--c);stroke-width:5;stroke-dasharray:12 8;animation:flui 1s linear infinite}
+.wn{position:absolute;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;box-sizing:border-box;display:grid;place-items:center;background:#0d1117;border:3px solid #ffffff33;color:#9aa4b2;font:800 15px var(--sans);cursor:pointer}
+.wn .lb{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:4px;width:118px;text-align:center;font:700 12px/1.1 var(--sans);color:#cbd5e1;pointer-events:none;text-shadow:0 1px 3px #000}
+.wn.can{border-color:var(--c);color:#fff;animation:wbr 1.8s ease-in-out infinite}@keyframes wbr{50%{box-shadow:0 0 22px 6px var(--c)}}
+.wn.have{background:var(--c);border-color:#fff;color:#0b0f14;box-shadow:0 0 18px 3px var(--c)}.wn.no{opacity:.5}.wn.soon{border-style:dashed}
+.wn.sup{width:74px;height:74px;border-width:5px;border-color:#fbbf24;font-size:20px}.wn.sel{outline:4px solid #fff;outline-offset:4px}
+.wh,.wc{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;pointer-events:none;color:#0b0f14}
+.wh{width:70px;height:70px;background:var(--c);font-size:36px;box-shadow:0 0 26px var(--c)}
+.wc{left:1400px;top:1400px;width:150px;height:150px;background:radial-gradient(circle,#fff,#a3e635 60%,#14532d);font:900 20px/1.1 var(--sans);text-align:center;box-shadow:0 0 60px #a3e635aa}
+.ws{position:absolute;transform:translate(-50%,-50%);font:900 46px var(--sans);letter-spacing:6px;color:var(--c);text-shadow:0 0 18px var(--c);pointer-events:none;white-space:nowrap}.ws.sm{font-size:26px}
+.lay.far .lb{opacity:0}.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin:8px 0;color:var(--mut)}.leg i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:5px;vertical-align:-2px;border:2px solid #ffffff55;background:#0d1117}.leg i.have{background:#a3e635;border-color:#fff}.leg i.can{border-color:#a3e635}.leg i.no{opacity:.5}.leg i.soon{border-style:dashed}
+body[data-anim=off] .wn,body[data-anim=off] #web line{animation:none}@media(pointer:coarse){#web line.v,.wn.can{animation:none}}`;
 let aba='j';
 function hub(){const y=pg.scrollTop;page('<div id="hub"></div>');pg.dataset.v='sc';pg.scrollTop=y;const h=$('hub'),fechar=()=>{pg.hidden=true};const i=lvlInfo();
  let c;if(aba==='j')c='<p>Escolha o tempo para buscar um adversário. Suas habilidades valem contra os adversários desta busca.</p><div class="g">'+[['180+2','3 | 2'],['300+0','5 min'],['600+0','10 min'],['900+10','15 | 10']].map(([v,n])=>`<button data-tc="${v}">${n}</button>`).join('')+'</div><p>Contra pessoa real (sem habilidades e sem XP, para ficar justo):</p><button data-on="600+0">Buscar online · 10 min</button>';
@@ -3390,7 +3418,7 @@ function hub(){const y=pg.scrollTop;page('<div id="hub"></div>');pg.dataset.v='s
  h.innerHTML=`<div><div class="top"><h2>Super Chess</h2></div><div>Nível ${i.l} · ${i.x}/${i.need} XP</div><div class="bar"><i style="width:${i.x/i.need*100}%"></i></div><div class="tabs"><button data-a="j" class="${aba==='j'?'on':''}">Jogar</button><button data-a="a" class="${aba==='a'?'on':''}">Árvore de habilidades</button></div>${c}</div>`;
  if(aba==='a')teia(h);
  h.onclick=async e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
-  if('x'in d)return fechar();if(d.p){cur=d.p;sel='';V.z=0;return hub()}if(d.a){aba=d.a;return hub()}if('reset'in d){D_.own=[];save();return hub()}
+  if('x'in d)return fechar();if('ctr'in d){V.z=0;return hub()}if(d.zi||d.zo){window.zwb&&zwb(d.zi?1.3:.77);return}if(d.a){aba=d.a;return hub()}if('reset'in d){D_.own=[];save();return hub()}
   if(d.sk){const n=NODE[d.sk];if(has(n.id))return;if(!open_(n))return toast('Faltam pré-requisitos.');if(points()<n.c)return toast('Pontos insuficientes: ganhe XP para subir de nível.');D_.own.push(n.id);save();return hub()}
   if(d.on){fechar();window.lobbyFind?lobbyFind(d.on,'super'):toast('Entre na sua conta para jogar online.','err');return}
   if(d.tc){h.innerHTML='<div class="bx"><h2>Procurando adversário…</h2><p><button>Cancelar</button></p></div>';let parar=false;h.onclick=ev=>{if(ev.target.closest('button')){parar=true;hub()}};
