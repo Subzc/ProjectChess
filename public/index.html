@@ -7700,7 +7700,7 @@ html body input,html body select{font-size:16px}
         const s = Math.round((Date.now() - t0) / 1000);
         if ($('sT')) $('sT').textContent = `${s} s na fila, faixa de Elo ${my-100-s*25} a ${my+100+s*25}`
       }, 500);
-    await sleep(rnd(3500, 9000));
+    await sleep(rnd(3000, 5000));
     clearInterval(iv);
     if (cancel) return;
     const t = $('tc');
@@ -11739,7 +11739,7 @@ body.nevoa:not(.rv) #moves {
         iv = setInterval(() => {
           if ($('sT')) $('sT').textContent = `${Math.round((Date.now()-t0)/1000)} s na fila`
         }, 500);
-      await new Promise(r => setTimeout(r, 3500 + Math.random() * 5500));
+      await new Promise(r => setTimeout(r, 3000 + Math.random() * 2000));
       clearInterval(iv);
       if (parar) return;
       window.fakeMatch ? (fakeMatch(tc, k), setTimeout(() => toast('Variante sorteada: ' + M[k][0] + '.'), 1800)) : (pend = false, closeModal(), toast('Entre na sua conta para jogar.', 'err'))
@@ -16790,7 +16790,7 @@ body[data-anim=off] .wn,body[data-anim=off] #web line{animation:none}@media(poin
             hub()
           }
         };
-        await new Promise(r => setTimeout(r, 2000 + Math.random() * 3000));
+        await new Promise(r => setTimeout(r, 3000 + Math.random() * 2000));
         if (parar || !h.isConnected || pg.hidden) return;
         fechar();
         window.fakeMatch ? fakeMatch(d.tc, 'super') : toast('Entre na sua conta para jogar.', 'err')
