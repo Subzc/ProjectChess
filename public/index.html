@@ -1356,7 +1356,7 @@ finish=(text,kind,winner)=>{if(!g)return baseFin(text,kind,winner);
  if(!remote)setTimeout(()=>send({status:'over',winner:winner||'',reason:text}),300);
  const r=!winner?'E':winner===g.color?'V':'D';localStorage.setItem(key_(),JSON.stringify([{r,opp:g.opp.name,tc:g.tc,n:Math.ceil(mv.length/2)},...record()].slice(0,50)));
  if(g.trio){const d0=T&&T.d,host=!!d0&&d0.host===me();if($('tchat'))$('tchat').hidden=true;setTimeout(()=>{const b=$('mNew');if(b){b.textContent=host?'Revanche (novo lobby)':'Fechar';b.onclick=()=>{closeModal();trioFim(host,d0)}}},1100);return}
- const tc=g.tc,fr=g.friend?friends.find(f=>other(f)===g.opp.uid):null,isF=g.friend,vr=g.variant||'';setTimeout(()=>{const b=$('mNew');if(b){b.textContent=isF?'Revanche':'Buscar outra partida';b.onclick=()=>{closeModal();leave();isF?fr&&invite(fr,vr):find(tc,vr||'')}}},1100)};
+ const tc=g.tc,fr=g.friend?friends.find(f=>other(f)===g.opp.uid):null,isF=g.friend,vr=g.variant||'';setTimeout(()=>{const b=$('mNew');if(b){b.textContent=isF?'Revanche':'Buscar outra partida';b.onclick=()=>{closeModal();leave();isF?fr&&invite(fr,vr):find(tc,vr||'')}}const f=$('mFind');if(f&&!isF)f.onclick=()=>{closeModal();if(typeof rv!=='undefined'&&rv)exitReview();leave();find(tc,vr||'')}},1100)};
 function leave(){if(!g)return;if(g.trio){const t=T;T=null;t&&t.un&&t.un();t&&t.unC&&t.unC();if($('tchat'))$('tchat').hidden=true}g.un&&g.un();g=null;vs=null;window.setVar&&setVar('');$('chat').hidden=true;$('bDraw').classList.remove('on')}
 
 $('status').insertAdjacentHTML('afterend',`<div id="chat" hidden>${MSG.map((m,i)=>`<button data-m="${i}">${m}</button>`).join('')}</div>`);
@@ -1683,15 +1683,19 @@ setup=function(kind){
  <p><button id="eng">Treinar contra o Stockfish (escolher Elo)</button></p></div>`);
  qa('.tg button',b=>b.onclick=()=>{sel[b.parentNode.dataset.n]=b.dataset.v;[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b))});
  q('#eng').onclick=()=>{s0('casual');const h=q('h1');if(h)h.textContent='Treino contra o Stockfish'};
- q('#go').onclick=async()=>{const[a,b]=sel.tc.split('+'),my=rating(load(),catOf(+a,+b)),elo=Math.max(100,Math.min(3200,my+rnd(-35,35))),P=pick(),c=ranked||sel.c==='r'?(Math.random()<.5?'w':'b'):sel.c;
+ q('#go').onclick=()=>search(ranked,sel.tc,ranked?'r':sel.c)};
+async function search(ranked,tcv,cs){const[a,b]=tcv.split('+'),my=rating(load(),catOf(+a,+b)),elo=Math.max(100,Math.min(3200,my+rnd(-35,35))),P=pick(),c=cs==='r'?(Math.random()<.5?'w':'b'):cs;P.q={ranked,tc:tcv,c:cs};
   let cancel=false;pg.hidden=true;pend=true;
   modal(`<h2>Procurando adversário</h2><div class="radar"></div><p id="sT">Buscando jogadores do seu nível...</p><div class="ctl"><button id="sX">Cancelar busca</button></div>`);
   $('sX').onclick=()=>{cancel=true;pend=false;closeModal()};
   const t0=Date.now(),iv=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);if($('sT'))$('sT').textContent=`${s} s na fila, faixa de Elo ${my-100-s*25} a ${my+100+s*25}`},500);
   await sleep(rnd(3500,9000));clearInterval(iv);if(cancel)return;
-  const t=$('tc');if(![...t.options].some(o=>o.value===sel.tc))t.add(new Option(lb(sel.tc),sel.tc));t.value=sel.tc;
-  closeModal();rk=ranked;vs={elo,color:c==='w'?'b':'w',fake:P};flip=c==='b';newGame();toast(`Adversário encontrado: ${P.name} (${elo}).`)}};
-window.fakeMatch=(tc,vr)=>{const[a,b]=tc.split('+'),sup=vr==='super',my=rating(load(),(sup?'s_':'')+catOf(+a,+b)),elo=Math.max(100,Math.min(3200,my+rnd(-35,35))),P=pick(),c=Math.random()<.5?'w':'b',t=$('tc');if(![...t.options].some(o=>o.value===tc))t.add(new Option(tc,tc));t.value=tc;window.setVar&&setVar(vr||'');pend=false;closeModal();rk=sup;t.disabled=sup;vs={elo,color:c==='w'?'b':'w',fake:P};flip=c==='b';newGame();toast(`Adversário encontrado: ${P.name} (${elo}).`)};
+  const t=$('tc');if(![...t.options].some(o=>o.value===tcv))t.add(new Option(tcLabel(tcv),tcv));t.value=tcv;
+  closeModal();rk=ranked;vs={elo,color:c==='w'?'b':'w',fake:P};flip=c==='b';newGame();toast(`Adversário encontrado: ${P.name} (${elo}).`)}
+/* "Buscar nova partida" no fim do jogo: repete o mesmo tempo e modo, sem pedir nada */
+window.PCQuick=()=>{const f=vs&&vs.fake;if(!f||!f.q||f.tour)return false;if(f.q.fm){lobbyFind(f.q.tc,f.q.vr);return true}search(f.q.ranked,f.q.tc,f.q.c);return true};
+
+window.fakeMatch=(tc,vr)=>{const[a,b]=tc.split('+'),sup=vr==='super',my=rating(load(),(sup?'s_':'')+catOf(+a,+b)),elo=Math.max(100,Math.min(3200,my+rnd(-35,35))),P=pick(),c=Math.random()<.5?'w':'b',t=$('tc');if(![...t.options].some(o=>o.value===tc))t.add(new Option(tc,tc));t.value=tc;window.setVar&&setVar(vr||'');pend=false;closeModal();rk=sup;t.disabled=sup;P.q={fm:1,tc,vr};vs={elo,color:c==='w'?'b':'w',fake:P};flip=c==='b';newGame();toast(`Adversário encontrado: ${P.name} (${elo}).`)};
 const dc=drawClk;drawClk=function(){dc();if(!vs||!vs.fake)return;const f=vs.fake,top=flip?'w':'b';
  if(top===vs.color){$('nTop').innerHTML=`${esc(f.name)} (${vs.elo})<span class="cc">${f.cc}</span>`;$('avTop').replaceChildren(f.img)}
  else{$('nBot').innerHTML=`${esc(f.name)} (${vs.elo})<span class="cc">${f.cc}</span>`;$('avBot').replaceChildren(f.img)}};
@@ -1794,7 +1798,7 @@ function askFakes(t){const real=t.players.filter(p=>!isF(p.uid)),def=t.fakeElo||
  const inf=()=>{const b=Math.max(100,Math.min(3200,+$('fkElo').value||def));$('fkInf').textContent=`Faixa aproximada: ${b} a ${Math.min(3200,b+1000)}`};inf();$('fkElo').oninput=inf;$('fkNo').onclick=closeModal;
  $('fkOk').onclick=()=>{const b=Math.max(100,Math.min(3200,Math.round(+$('fkElo').value||def)));closeModal();addFakes(t,b)}}
 async function playBot(t,r,i,opp,c){try{const T=$('tc');if(![...T.options].some(o=>o.value===t.tc))T.add(new Option(TCL[t.tc]||t.tc,t.tc));T.value=t.tc;
- const f=window.PCmk?PCmk(opp.name,opp.cc||'',opp.g||'m'):{name:opp.name,cc:'',img:new Image()};closeModal();pg.hidden=true;rk=false;vs={elo:opp.elo,color:c==='w'?'b':'w',fake:f};flip=c==='b';newGame();window.PCT_loc={tid:t.id,key:r+'_'+i,f}}catch(e){console.error(e);toast('Não foi possível iniciar a partida: '+(e.message||e),'err')}}
+ const f=window.PCmk?PCmk(opp.name,opp.cc||'',opp.g||'m'):{name:opp.name,cc:'',img:new Image()};closeModal();pg.hidden=true;rk=false;f.tour=true;vs={elo:opp.elo,color:c==='w'?'b':'w',fake:f};flip=c==='b';newGame();window.PCT_loc={tid:t.id,key:r+'_'+i,f}}catch(e){console.error(e);toast('Não foi possível iniciar a partida: '+(e.message||e),'err')}}
 const rg0=recordGame;recordGame=function(tx,k,w){const L=window.PCT_loc;rg0(tx,k,w);if(L&&vs&&vs.fake===L.f&&fb){window.PCT_loc=null;fb.F.updateDoc(fb.ref('tournaments',L.tid),{['res.'+L.key]:w?(w==='w'?'1-0':'0-1'):'1/2-1/2'}).catch(e=>console.warn(e))}};
 async function begin(t,quiet){const{F,ref}=fb;if((t.players||[]).length<2)return toast('São necessários ao menos 2 inscritos.','err');
  const x={...t};const o={status:'running',startedAt:Date.now(),rs:start(x),res:{}};if(t.fmt==='swiss'&&!t.nr)o.nr=Math.max(3,Math.ceil(Math.log2(t.players.length))+1);
@@ -2852,7 +2856,7 @@ function endModal(text,kind,winner,lost){
  const head=kind==='win'?(vs?(lost?'Você perdeu':'Você venceu'):'Fim de jogo'):'Empate';
  modal(`<div id="em"><h2>${head}</h2><p>${esc(text)}</p><div id="emB"><div class="ld">${mv.length?'Calculando a precisão com o Stockfish…<div class="bar"><i id="emP" style="width:0"></i></div>':'Partida sem lances para analisar.'}</div></div>
  <div class="bt"><button class="pri" id="mFind">${ic('search')} Buscar nova partida</button><button id="mNew">Jogar de novo</button><button id="mRev">${ic('chart')} Abrir revisão completa</button><button id="mClose">Ver tabuleiro</button></div></div>`);
- $('mFind').onclick=()=>{closeModal();if(rv)exitReview();setup(window.LK||(vs&&vs.online?'friend':'casual'))};
+ $('mFind').onclick=()=>{closeModal();if(rv)exitReview();if(window.PCQuick&&PCQuick())return;setup(window.LK||(vs&&vs.online?'friend':'casual'))};
  $('mNew').onclick=()=>{closeModal();if(rv)exitReview();newGame()};
  $('mRev').onclick=()=>{closeModal()};$('mClose').onclick=()=>{closeModal();if(rv)exitReview()};
  if(!mv.length)return;
