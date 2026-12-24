@@ -2880,7 +2880,8 @@ const NOVAS_PECAS = [
 NOVAS_PECAS.forEach(([id, n]) => {
   PS[id] = {
     n,
-    url: p => `pieces/${id}/${p<'a'?'w':'b'}${p.toUpperCase()}.webp`,
+    url: p => `pieces/${id}/${p<'a'?'w':'b'}${p.toUpperCase()}.${PS[id].ext||'webp'}`,
+    multi: true,
     tall: id.startsWith('3d_')
   }
 });
@@ -4829,12 +4830,30 @@ $('bRank').onclick = showRank;
 
 /* ===== 15. INICIALIZAÇÃO ===== */
 // Verifica cada conjunto separadamente (12 arquivos). Se o preferido estiver incompleto, usa o outro completo, sem misturar.
-const chk = set => Promise.all('KQRBNPkqrbnp'.split('').map(p => new Promise(r => {
+// Testa se uma imagem carrega.
+const imgOk = u => new Promise(r => {
   const i = new Image();
   i.onload = () => r(true);
   i.onerror = () => r(false);
-  i.src = PS[set].url(p)
-}))).then(a => a.every(Boolean));
+  i.src = u
+});
+// Conjuntos extras podem estar em webp, png, svg ou jpg: descobre a extensão certa com uma peça e guarda em PS[set].ext.
+const detCache = {};
+const det = set => detCache[set] || (detCache[set] = (async () => {
+  const P = PS[set];
+  if (!P.multi) return imgOk(P.url('N'));
+  for (const e of ['webp', 'png', 'svg', 'jpg']) {
+    P.ext = e;
+    if (await imgOk(P.url('N'))) return true
+  }
+  P.ext = 'webp';
+  return false
+})());
+// Verifica cada conjunto separadamente (12 arquivos). Se o preferido estiver incompleto, usa o outro completo, sem misturar.
+const chk = async set => {
+  if (!PS[set] || !await det(set)) return false;
+  return (await Promise.all('KQRBNPkqrbnp'.split('').map(p => imgOk(PS[set].url(p))))).every(Boolean)
+};
 Promise.all([...new Set(['sashite', 'chessnut', cfg.ps])].filter(k => PS[k]).map(k => chk(k).then(ok => avail[k] = ok))).then(() => {
   applyCfg();
   try {
@@ -5560,11 +5579,28 @@ function settings() {
     applyCfg();
     drawPieces(S)
   };
-  qa('[data-v]', b => b.onclick = () => {
-    cfg.ps = b.dataset.v;
+  qa('[data-v]', b => b.onclick = async () => {
+    const k = b.dataset.v;
+    if (avail[k] !== true) avail[k] = await chk(k);
+    if (!avail[k]) {
+      toast('As peças "' + PS[k].n + '" estão incompletas ou não foram encontradas na pasta pieces/' + k + '.', 'err');
+      return
+    }
+    cfg.ps = k;
     ap();
     settings()
   });
+  // Corrige as miniaturas (extensão certa) e marca os conjuntos sem arquivos
+  Object.keys(PS).forEach(k => det(k).then(ok => {
+    const btn = q('[data-v="' + k + '"]'),
+      im = btn && btn.querySelector('img');
+    if (!btn || !im) return;
+    if (ok) im.src = PS[k].url('N');
+    else {
+      btn.style.opacity = '.35';
+      btn.title = 'Arquivos não encontrados em pieces/' + k
+    }
+  }));
   qa('[data-k]', i => i.oninput = () => {
     cfg[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value;
     ap()
