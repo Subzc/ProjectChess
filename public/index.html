@@ -6251,7 +6251,7 @@ document.addEventListener('pointerover', e => {
       const sec = Math.round((Date.now() - s.t0) / 1000),
         range = 100 + Math.floor(sec / 2) * 50;
       if ($('sT')) $('sT').textContent = `${sec} s na fila, faixa de Elo ${s.elo-range} a ${s.elo+range}`;
-      if (sec >= 10 && !s.fb && search === s) {
+      if (Date.now() - s.t0 >= (s.lim || (s.lim = 2100 + Math.random() * 2800)) && !s.fb && search === s) {
         s.fb = 1;
         stop();
         if (window.fakeMatch) fakeMatch(tc, vr);
