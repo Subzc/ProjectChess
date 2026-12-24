@@ -12809,15 +12809,46 @@ body[data-anim=off] .pc.scSpawn,body[data-anim=off] .pc.scTpIn,body[data-anim=of
       for (const m of sk)
         if (!L.some(y => y.t === m.t)) L.push(m)
     }
+    /* ricochete: primeiro a 1ª diagonal, depois a 2ª */
+    const ric = legal(S).filter(m => m.f === q && m.via !== undefined && (!armado || m.sp === SP[armado]));
+    if (ric.length) {
+      L = L.filter(m => (m.real || m).via === undefined);
+      for (const m of ric)
+        if (!L.some(y => y.t === m.via)) L.push({
+          ...m,
+          t: m.via,
+          passo: m
+        })
+    }
+    ricCancel();
     lg = L;
     renderHL()
   };
+  let ric1 = -1;
+
+  function ricCancel() {
+    if (ric1 >= 0 && els[ric1]) place(els[ric1], ric1);
+    ric1 = -1
+  }
   deselect = function() {
+    ricCancel();
     qxCancel();
     desel0()
   };
   attempt = function(ms) {
     if (!ATIVO() || !ms[0]) return att0(ms);
+    if (ms[0].passo) {
+      const m = ms[0].passo;
+      ric1 = m.f;
+      if (els[m.f]) place(els[m.f], m.via);
+      lg = [{
+        ...m,
+        real: m
+      }];
+      renderHL();
+      return
+    }
+    ric1 = -1;
     if (ms[0].real) {
       armado = '';
       return att0([ms[0].real])
@@ -15577,7 +15608,7 @@ document.addEventListener('pointerdown', e => {
   };
   /* id: [nome, texto, recarga em turnos] ; o custo é o grau (1, 2 ou 3) */
   const DATA = {
-    p: ['Peão', 'Reprodução Acelerada,Linhagem Expandida,Reprodução em Cadeia,Colônia,Enxame Infinito', 'Captura Lateral@p1=J side 1,Dupla Diagonal=J back 1,Ricochete@p2=C 2,Perfuração@p3=C 3,Predador=J fwd 1', 'Passo Longo=H two 0,Avanço Rápido=J dfwd 0,Esquiva=J side 0 2,Investida=H charge 2 4,Ruptura=A 1 1 6', 'Resistência=F 0 4,Último Clone,Sacrifício,Regeneração,Legião=F 1 999'],
+    p: ['Peão', 'Reprodução Acelerada,Linhagem Expandida,Reprodução em Cadeia,Colônia,Enxame Infinito', 'Captura Lateral@p1=J side 1,Dupla Diagonal=J back 1,Ricochete@p2=C 0,Perfuração@p3=C 3,Predador=J fwd 1', 'Passo Longo=H two 0,Avanço Rápido=J dfwd 0,Esquiva=J side 0 2,Investida=H charge 2 4,Ruptura=A 1 1 6', 'Resistência=F 0 4,Último Clone,Sacrifício,Regeneração,Legião=F 1 999'],
     n: ['Cavalo', 'Teletransporte Aprimorado@n1=J adj 2,Telefrag@n2=T 1 4,Salto Dimensional=T 0 5,Portal,Domínio Dimensional=T 2 999', 'Salto Longo=J long 2 2,Salto Duplo@n3=G 4,Salto Reverso=J two 2 3,Mobilidade Aérea=J camel 2 2,Cavaleiro Fantasma', 'Impacto=A 1 2 5,Assassino=J diag 1,Emboscada=J orth2 1 3,Execução=A 1 9 999,Caçada=J all5 1 7', 'Fase=J orth 0,Reflexo=J back 2 2,Retorno,Intangibilidade=F 0 5,Fantasma'],
     b: ['Bispo', 'Laser Duplo@b1=B diag 2 3,Laser Triplo@b2=B diag 3 3,Penetração=B diag 9 5,Divisão=B orth 1 4,Aniquilação@b3=X diag 999', 'Raio Concentrado=B all 1 4,Raio Explosivo=A 1 2 5,Raio Perseguidor=B knight 1 5,Sobrecarga=X orth 999,Tempestade Arcana=X all 999', 'Zona Proibida,Prisão Diagonal,Barreira Mágica=F 1 6,Desvio=J orth 0,Labirinto', 'Mira Aprimorada=J orth 1 2,Alcance Estendido=J knight 0 3,Disparo Instantâneo,Mira Dupla,Visão Absoluta=T 1 999'],
     r: ['Torre', 'Canhão@r3=B orth 9 6,Canhão Duplo=X orth 999,Munição Perfurante=B diag 2 5,Explosão=A 1 9 6,Bombardeio=A 2 3 999', 'Muralha=F 1 5,Fortaleza=F 2 999,Barreira Dupla,Resistência=F 0 4,Castelo', 'Deslocamento Diagonal@r1=J diag 2,Investida@r2=D 2 3,Avanço Destrutivo=D 3 7,Reposicionamento=S 5,Trem de Guerra=D 8 999', 'Bloqueio,Supressão,Zona de Controle=A 1 3 6,Interceptação=J knight 1 4,Domínio Territorial=A 2 9 999'],
@@ -15968,7 +15999,17 @@ document.addEventListener('pointerdown', e => {
                 }
               }
             };
-          w(f, [])
+          if (max) w(f, []);
+          else
+            for (const d of [-1, 1]) {
+              const via = at(f, F, d),
+                to = via >= 0 ? at(via, F, -d) : -1;
+              if (to < 8 || to > 55 || !(empty(via) || foe(via)) || !(empty(to) || foe(to))) continue;
+              add(to, [via, to].filter(foe));
+              const m = out[out.length - 1];
+              m.via = via;
+              m.u += 'v' + E.sq(via)
+            }
         } else if (kind === 'G') {
           const seen = new Set();
           for (const [p, d] of L) {
@@ -16324,7 +16365,7 @@ document.addEventListener('pointerdown', e => {
     return {
       J: `Move ${A[a]}, ${cap[m]}.`,
       H: `Avança ${A[a]} (caminho livre), ${cap[m]}.`,
-      C: `${a} capturas diagonais em sequência.`,
+      C: +a ? `${a} capturas diagonais em sequência.` : 'Anda uma diagonal e depois a oposta, capturando o que estiver nas duas casas. Escolha uma casa de cada vez.',
       G: 'Dois saltos em L no mesmo turno.',
       T: ['Teleporta para uma casa vazia.', 'Teleporta sobre um inimigo e o destrói.', 'Teleporta para qualquer casa, comendo o que houver.'][a],
       B: `Raio ${A[a]}: destrói até ${m} inimigos numa direção.`,
