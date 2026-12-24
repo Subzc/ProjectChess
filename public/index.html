@@ -2526,7 +2526,7 @@ function applyS(s,m,opt){opt=opt||{};const c=s.turn,o=oth(c),x=cloneX(s.x),turno
  else{const r=base(m);n=r.n;
   if(r.peao&&!r.promo&&!opt.ns)reproduz(n,x,c,m.t,r.antes)}
  x.t[c]=turno;x.ic=(x.ic||[]).filter(f=>f.c!==c);
- if(x.pk&&G.SCE.passiva)G.SCE.passiva(s,n,x,m,c,o,opt);
+ if(x.pk&&G.SCE.passiva)G.SCE.perde=perde,G.SCE.crDel=crDel,G.SCE.passiva(s,n,x,m,c,o,opt);
  // ordem: o que vale contra o jogador atual expira; só depois entram os efeitos novos dele
  if(m.sp==='fort'){const nova=x.fo.pop();fecha();x.fo.push(nova)}
  else if(m.sp==='sk'&&m.fo){const nv=x.fo.splice(x.fo.length-m.fo.length);fecha();x.fo.push(...nv)}
@@ -2643,6 +2643,7 @@ const css=document.createElement('style');css.id='sc-css';css.textContent=`
 .scS.forT::before{inset:8%;left:8%;top:8%;width:84%;height:84%;background:#2d6cd633;border:3px solid #5aa9ff;box-shadow:0 0 12px #5aa9ff}
 .scS.qxT::before{background:#ff5fa8cc;box-shadow:0 0 10px #ff5fa8}
 .scS.cand::before{content:"";position:absolute;inset:6%;border-radius:8px;box-shadow:inset 0 0 0 3px #b57bff,0 0 12px #b57bff;animation:scPulse 1.2s ease-in-out infinite}
+.scS.skT::before{content:"";position:absolute;inset:6%;border-radius:8px;border:3px solid #4ade80;background:#4ade8033}
 .scS.orig::before{content:"";position:absolute;inset:0;background:#ff5fa833;box-shadow:inset 0 0 0 2px #ff5fa8}
 @keyframes scPulse{50%{transform:scale(1.18);opacity:.8}}
 @keyframes scFort{50%{filter:brightness(1.6)}}
@@ -2705,6 +2706,7 @@ function pinta(){camadas();const X=S,x=X.x;let h='';
  if(armado&&!over){
   if(sel<0&&!qx){const fs=new Set(legal(S).filter(m=>m.sp===SP[armado]).map(m=>m.f));for(const q of fs)h+=`<div class="scS cand" style="${pos(q)}"></div>`}
   for(const m of lg)h+=`<div class="scS ${SP[armado]}T" style="${pos(m.t)}"></div>`}
+ for(const m of lg)if(m.real)h+=`<div class="scS skT" style="${pos(m.t)}"></div>`;
  if(qx)h+=`<div class="scS orig" style="${pos(qx.f)}"></div>`;
  const fx=$('scfx');if(fx._h!==h||!fx.firstChild){fx.innerHTML=h;fx._h=h}painel()}
 
@@ -2742,10 +2744,11 @@ const sel0=select,desel0=deselect,att0=attempt;
 function parciais(L){const seen=new Set(),o=[];for(const m of L)if(m.sp==='qx'&&!seen.has(m.via)){seen.add(m.via);o.push({f:m.f,t:m.via,sp:'qx1',via:m.via})}return o}
 select=function(q){if(!ATIVO())return sel0(q);qxCancel();sel=q;const p=S.b[q],t=p&&p.toLowerCase();
  let L=legal(S).filter(m=>m.f===q);
- if(armado&&t===armado)L=armado==='q'?parciais(L):L.filter(m=>m.sp===SP[armado]);else L=L.filter(m=>!m.sp);
+ if(armado&&t===armado)L=armado==='q'?parciais(L):L.filter(m=>m.sp===SP[armado]);else{const sk=[];for(const m of L)if(m.sp==='sk'&&!'MW'.includes((window.scTipo&&scTipo(m.id))||'')){const alvos=m.z!==undefined?[m.z]:m.t===m.f?m.k:[m.t];for(const t of alvos)sk.push({...m,t,real:m})}
+  sk.sort((a,b)=>b.real.k.length-a.real.k.length);L=L.filter(m=>!m.sp);for(const m of sk)if(!L.some(y=>y.t===m.t))L.push(m)}
  lg=L;renderHL()};
 deselect=function(){qxCancel();desel0()};
-attempt=function(ms){if(!ATIVO()||!ms[0])return att0(ms);const m=ms[0];
+attempt=function(ms){if(!ATIVO()||!ms[0])return att0(ms);if(ms[0].real){armado='';return att0([ms[0].real])}const m=ms[0];
  if(m.sp==='qx1')return qxPasso1(m);
  armado='';qxCancel(true);return att0(ms)};
 function qxPasso1(p){qx={f:p.f,via:p.via};const el=els[p.f],ce=els[p.via];if(ce)ce.style.opacity='.3';if(el){el.classList.add('scCarga');place(el,p.via)}
@@ -2786,6 +2789,7 @@ function depois(was,N,m){let i=0;
   else if(e){e.remove();els[q]=null}}
  if(i)anel(m.t,'rep');
  const c=was.turn;if(m.sp){const t={tp:'Teletransporte',ray:'Raio Mágico',fort:'Fortificação',sh:'Última Resistência',qx:'Movimento Extra'}[m.sp]||(window.scNomes&&scNomes([m.id]).map(x=>`${x.peca}: ${x.nome}`)[0]);aviso(`${nomeCor(c)}: ${t}!`)}
+ if(N.x&&N.x.auto&&window.scNomes)aviso(`${nomeCor(c)}: ${scNomes(N.x.auto).map(x=>`${x.peca}: ${x.nome}`).join(' + ')} (automática)`);
  armado='';qx=null}
 
 /* ===== integração com o resto do jogo ===== */
@@ -3298,11 +3302,11 @@ const at=(q,dr,dc)=>{const r=(q>>3)+dr,c=(q&7)+dc;return r<0||r>7||c<0||c>7?-1:r
 const SET={side:[[0,1],[0,-1]],back:[[-1,1],[-1,-1]],dfwd:[[1,1],[1,-1]],fwd:[[1,0]],two:[[2,0],[0,2],[0,-2],[-2,0],[2,2],[2,-2],[-2,2],[-2,-2]],charge:[[3,0]],adj:ALL,diag:DG,orth:OR,knight:L,long:[[3,2],[3,-2],[2,3],[2,-3],[-3,2],[-3,-2],[-2,3],[-2,-3]],camel:[[3,1],[3,-1],[1,3],[1,-3],[-3,1],[-3,-1],[-1,3],[-1,-3]],orth2:[[2,0],[-2,0],[0,2],[0,-2]],all5:[[4,0],[-4,0],[0,4],[0,-4],[4,4],[4,-4],[-4,4],[-4,-4]],adj2:ALL.map(([a,b])=>[a*2,b*2]),all:ALL};
 const cdOf=(id,own)=>{const f=(NODE[id].fx||'').split(' '),n=f[0]==='J'||f[0]==='H'?f[3]:f[0]==='B'||f[0]==='A'?f[3]:f[0]==='C'?0:f[f.length-1];if('RKYQU'.includes(f[0]))return 0;const cd=['N','M','V','P','Z','E','W'].includes(f[0])?+f[f.length-1]:['G','X','S'].includes(f[0])?+f[f.length-1]:f[0]==='T'||f[0]==='D'||f[0]==='F'?+f[2]:+n||0;
  return cd&&cd<999&&own?Math.max(1,cd-own.filter(i=>['u_00','u_11','u_01'].includes(i)).length):cd};
-E.gen=(s,out)=>{const x=s.x,c=s.turn,b=s.b,own=x.pk[c],W=c==='w',F=W?-1:1;
+E.gen=(s,out,au)=>{const x=s.x,c=s.turn,b=s.b,own=x.pk[c],W=c==='w',F=W?-1:1;
  const foe=q=>q>=0&&b[q]&&E.cor(b[q])!==c&&b[q].toLowerCase()!=='k'&&!E.prot(x,q),empty=q=>q>=0&&!b[q],mine=q=>q>=0&&b[q]&&E.cor(b[q])===c;
  for(let f=0;f<64;f++){if(!mine(f))continue;const t=b[f].toLowerCase();
   for(const id of own){const N=NODE[id];if(!N||!N.fx||id[0]!==t)continue;const cd=cdOf(id,own),u=x.cd[c+id];if(cd&&u!==undefined&&x.t[c]+1-u<cd-(own.includes('u_21')&&x.t[c]>15&&cd<999?1:0)&&!(cd>=999&&own.includes('u_30')&&(x.cd[c+id+'#']||0)<2))continue;
-   const[kind,a,m]=N.fx.split(' '),add=(to,k,fo)=>out.push({f,t:to,k,fo,id,sp:'sk',u:'K'+id+E.sq(f)+E.sq(to)+k.map(E.sq).join('')});
+   const[kind,a,m]=N.fx.split(' ');if(au?f!==au.f||id!==au.id:'NPZEXAF'.includes(kind))continue;const add=(to,k,fo)=>out.push({f,t:to,k,fo,id,sp:'sk',u:'K'+id+E.sq(f)+E.sq(to)+k.map(E.sq).join('')});
    const go=(q,cap)=>{if(cap!=1&&empty(q))add(q,[]);else if(cap!=0&&foe(q)&&!(t==='p'&&(q<8||q>55)))add(q,[q])};
    const near=r=>{const l=[];for(let q=0;q<64;q++)if(q!==f&&Math.abs((q>>3)-(f>>3))<=r&&Math.abs((q&7)-(f&7))<=r)l.push(q);return l};
    const line=(dr,dc)=>{const k=[];for(let q=at(f,dr,dc);q>=0;q=at(q,dr,dc))if(foe(q))k.push(q);return k};
@@ -3334,6 +3338,7 @@ const arvoreBot=(nome,elo)=>{let h=2166136261;for(const ch of String(nome))h=Mat
   /* espalha entre as peças: quem ainda tem poucas habilidades é escolhida primeiro */
   const qt=k=>own.filter(i=>NODE[i].k===k).length,min=Math.min(...l.map(n=>qt(n.k))),m=l.filter(n=>qt(n.k)===min),n=m[rand()*m.length|0];own.push(n.id);pts-=n.c}
  return own};
+window.scTipo=id=>NODE[id]&&NODE[id].fx?NODE[id].fx[0]:'';
 window.scNomes=ids=>ids.filter(i=>NODE[i]).map(i=>({peca:HUB[NODE[i].k].n,nome:NODE[i].n}));
 E.pk=()=>{if(window.PKR)return window.PKR;if(!vs||vs.online)return{};const eu=vs.color==='w'?'b':'w',r={};if(D_.own.length)r[eu]=D_.own.slice();
  if(vs.fake&&!vs.sk)vs.sk=arvoreBot(vs.fake.name,vs.elo);if(vs.sk&&vs.sk.length)r[vs.color]=vs.sk.slice();return r};
@@ -3366,7 +3371,20 @@ E.passiva=(s,n,x,m,c,o,opt)=>{const P=x.pk[c]||[],V=x.pk[o]||[],b=n.b,up=(v,k)=>
   const conta=bd=>bd.filter(v=>v===p).length,perdeu=t==='k'?ALL.some(([dr,dc])=>{const q=at(s.b.indexOf(up('k',o)),dr,dc);return q>=0&&s.b[q]&&b[q]!==s.b[q]&&E.cor(s.b[q])===o}):conta(b)<conta(s.b);
   if(!perdeu||(id==='p_31'&&conta(b)))continue;
   if(N.fx[0]==='K'){if(b[m.t]&&E.cor(b[m.t])===c&&b[m.t].toLowerCase()!=='k'){b[m.t]='';x.lin[m.t]=-1;x.cd[o+id]=used+1}}
-  else{const row=o==='w'?(t==='p'?6:7):(t==='p'?1:0);for(let q=row*8;q<row*8+8;q++)if(!b[q]){b[q]=p;x.lin[q]=-1;x.cd[o+id]=used+1;break}}}};
+  else{const row=o==='w'?(t==='p'?6:7):(t==='p'?1:0);for(let q=row*8;q<row*8+8;q++)if(!b[q]){b[q]=p;x.lin[q]=-1;x.cd[o+id]=used+1;break}}}
+ /* habilidades automáticas: a peça que acabou de andar dispara as que estiverem prontas */
+ if(!opt.ns&&m.t!==m.f&&m.sp!=='ray'&&m.sp!=='fort'&&b[m.t]&&E.cor(b[m.t])===c)for(const id of P){const N=NODE[id];if(!N||!N.fx||!'NPZEXAF'.includes(N.fx[0])||id[0]!==b[m.t].toLowerCase())continue;
+  const out=[];E.gen({...n,turn:c,x:{...x,t:{...x.t,[c]:x.t[c]-1}}},out,{f:m.t,id});const h=out[0];if(!h)continue;
+  /* não dispara se o efeito deixaria o próprio rei atacado */
+  const t=b.slice();for(const q of h.k)t[q]='';for(const[a,z]of h.shift||[]){t[z]=t[a];t[a]=''}for(const q of h.born||[])t[q]=up('p',c);
+  const rei=t.indexOf(up('k',c));if(rei>=0&&attacked(t,rei,o))continue;
+  for(const q of h.k){b[q]='';E.perde(x,b,q,o);n.c=E.crDel(n,q,n.c)}
+  for(const q of h.fo||[])x.fo.push({sq:q,c,left:2});
+  for(const q of h.born||[]){b[q]=up('p',c);x.lin[q]=-1}
+  for(const[a,z]of h.shift||[]){b[z]=b[a];b[a]='';x.lin[z]=x.lin[a];x.lin[a]=-1;n.c=E.crDel(n,a,n.c)}
+  for(const q of h.ice||[])x.ic.push({sq:q,c:o});
+  if(h.k.length)n.half=0;
+  x.cd[c+id]=x.t[c];x.cd[c+id+'#']=(x.cd[c+id+'#']||0)+1;(x.auto=x.auto||[]).push(id)}};
 const desc=n=>{const f_=(n.fx||'').split(' '),k_=f_[0],a_=f_[1];
  if(k_==='Y')return`Passiva: cada lance de peão faz nascer mais ${a_}.`;if(k_==='N')return`Cria até ${a_} peões em volta (máximo de 16).`;
  if(k_==='R')return`Passiva: quando esta peça é capturada, volta à fileira inicial, ${a_} vez(es).`;if(k_==='K')return n.k==='k'?'Passiva: quem capturar um aliado vizinho ao rei é destruído, 1 vez.':'Passiva: quem capturar a rainha é destruído, 1 vez.';
@@ -3487,7 +3505,7 @@ function alvos(l){limpa();const fs=[...new Set(l.map(m=>m.f))];if(fs.length>1)re
  map.forEach((m,q)=>casa(q,()=>{limpa();chave='';if(!over&&!rv&&!pend&&legal(S).some(y=>y.u===m.u))doMove(m)}))}
 function barra(){let bar=$('skb');const meu=S&&S.x&&S.x.pk&&S.x.pk[S.turn]&&!over&&!rv&&!(vs&&S.turn===vs.color);
  const k=meu?gid+':'+hist.length:'';if(k===chave)return;chave=k;limpa();if(!bar){bar=document.createElement('div');bar.id='skb';$('board').closest('.stage').append(bar)}
- bar.innerHTML='';if(!meu)return;mv_=legal(S).filter(m=>m.sp==='sk');for(const id of new Set(mv_.map(m=>m.id))){const b=document.createElement('button');b.textContent=HUB[id[0]].n+': '+NODE[id].n;b.onclick=()=>alvos(mv_.filter(m=>m.id===id));bar.append(b)}}
+ bar.innerHTML='';if(!meu)return;mv_=legal(S).filter(m=>m.sp==='sk'&&'MW'.includes(scTipo(m.id)));for(const id of new Set(mv_.map(m=>m.id))){const b=document.createElement('button');b.textContent=HUB[id[0]].n+': '+NODE[id].n;b.onclick=()=>alvos(mv_.filter(m=>m.id===id));bar.append(b)}}
 const hl=renderHL;renderHL=function(){hl();try{barra()}catch(e){console.warn(e)}};
 })();
 </script>
