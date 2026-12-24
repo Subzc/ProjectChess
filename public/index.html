@@ -13529,7 +13529,7 @@ const staffOn = () => staffVer || (!!meUid() && staffCache() === meUid()); // qu
 const staffCfg = k => {
   const o = staffOn() ? (staffStore[k] || {}) : {};
   return {
-    p: o.p == null ? 100 : Math.max(10, Math.min(100, Math.round(+o.p) || 100)),
+    p: o.p == null ? 100 : Math.max(10, Math.min(200, Math.round(+o.p) || 100)),
     anti: o.anti !== false
   }
 };
@@ -13565,10 +13565,18 @@ async function escolher(s, cod, run, alive, clkMs, o = {}) {
     d: l.d
   })).filter(x => L.some(m => uciOf(m) === x.u));
   if (!alive()) return null;
-  const cand = mk(await run(fen, b.go, c.p < 100 ? 3 : 1, o.cb));
+  const cand = mk(await run(fen, b.go, c.p === 100 ? 1 : 3, o.cb));
   if (!cand.length || !alive()) return null;
   let pick = cand[0],
     desvio = 0;
+  /* acima de 100%: entre os lances praticamente iguais ao melhor, joga o brilhante (sacrifício correto), se existir */
+  if (c.p > 100) {
+    const lado = w => sg > 0 ? wp(w) : 100 - wp(w);
+    pick = cand.find(x => {
+      const m = L.find(y => uciOf(y) === x.u), loss = lossWP(cand[0].w, x.w, sg);
+      return loss <= 1 && brilho(s, apply(s, m), m, lado(cand[0].w), lado(x.w), loss)
+    }) || cand[0]
+  }
   /* abaixo de 100% o código pode, de propósito, escolher uma das outras boas linhas (margem pequena) */
   if (c.p < 100 && cand.length > 1 && Math.random() < (100 - c.p) / 100 * .6) {
     const tol = 1 + (100 - c.p) * .1,
@@ -13659,7 +13667,7 @@ nbStaff.innerHTML = '<svg class="i"><use href="#i-shield"/></svg><span>Staff</sp
 $('bSet').after(nbStaff);
 const sfInfo = p => {
   const b = BUD(p);
-  return `Profundidade ${b.depth} · até ${(b.ms/1000).toFixed(1).replace('.',',')} s${p<100?' · pode errar de propósito':' · sempre o melhor lance'}`
+  return `Profundidade ${b.depth} · até ${(b.ms/1000).toFixed(1).replace('.',',')} s${p<100?' · pode errar de propósito':p>100?' · busca mais funda, prefere lances brilhantes':' · sempre o melhor lance'}`
 };
 async function staffCloud(salvar) {
   try {
@@ -13702,10 +13710,10 @@ function staffPage() {
   }
   const row = (k, n, d) => {
     const c = staffCfg(k);
-    return `<div class="sf" data-k="${k}"><div class="sf-h"><b>${n}</b><code>${k}</code><small>${d}</small></div><div class="sf-c"><input type="range" min="10" max="100" step="5" value="${c.p}" aria-label="Precisão de ${n}"><output>${c.p}%</output></div><small class="sf-i">${sfInfo(c.p)}</small><div class="sf-f"><label class="sf-a"><input type="checkbox" ${c.anti?'checked':''}> Anti-repetição</label><button type="button" class="sf-r">Padrão</button></div></div>`
+    return `<div class="sf" data-k="${k}"><div class="sf-h"><b>${n}</b><code>${k}</code><small>${d}</small></div><div class="sf-c"><input type="range" min="10" max="200" step="5" value="${c.p}" aria-label="Precisão de ${n}"><output>${c.p}%</output></div><small class="sf-i">${sfInfo(c.p)}</small><div class="sf-f"><label class="sf-a"><input type="checkbox" ${c.anti?'checked':''}> Anti-repetição</label><button type="button" class="sf-r">Padrão</button></div></div>`
   };
   page(`<div class="bx hero"><div><h1><svg class="i"><use href="#i-shield"/></svg> Staff</h1><p>Precisão de cada código. Em 100% o código usa busca profunda e sempre o melhor lance (★). Abaixo disso ele pode, de propósito, escolher outra boa linha.</p></div></div>
- <div class="bx sf-top"><div class="sf-c"><span>Todos os códigos</span><input type="range" id="sfAll" min="10" max="100" step="5" value="100" aria-label="Precisão de todos os códigos"><output id="sfAllO">100%</output></div><div class="sf-f"><button class="pri" id="sfMax">Máxima em todos</button><button id="sfAnti">Anti-repetição em todos</button><button id="sfRst">Restaurar padrão</button></div><small class="mut" id="sfSv">Só administradores veem esta aba. As mudanças valem na hora, inclusive no espelho.</small></div>
+ <div class="bx sf-top"><div class="sf-c"><span>Todos os códigos</span><input type="range" id="sfAll" min="10" max="200" step="5" value="100" aria-label="Precisão de todos os códigos"><output id="sfAllO">100%</output></div><div class="sf-f"><button class="pri" id="sfMax">Máxima em todos</button><button id="sfAnti">Anti-repetição em todos</button><button id="sfRst">Restaurar padrão</button></div><small class="mut" id="sfSv">Só administradores veem esta aba. As mudanças valem na hora, inclusive no espelho.</small></div>
  ${STAFF_DEF.map(([g,l])=>`<div class="bx"><h3>${g}</h3>${l.map(x=>row(...x)).join('')}</div>`).join('')}`);
   pg.dataset.v = 'staff';
   const redraw = el => {
@@ -13753,10 +13761,10 @@ function staffPage() {
   };
   pg.querySelector('#sfMax').onclick = () => {
     STAFF_KEYS.forEach(k => set(k, {
-      p: 100
+      p: 200
     }));
-    pg.querySelector('#sfAll').value = 100;
-    pg.querySelector('#sfAllO').textContent = '100%';
+    pg.querySelector('#sfAll').value = 200;
+    pg.querySelector('#sfAllO').textContent = '200%';
     pg.querySelectorAll('.sf').forEach(redraw);
     staffSave()
   };
