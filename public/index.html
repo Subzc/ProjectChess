@@ -684,7 +684,8 @@ function newGame(){if(!booting&&vs)try{setMenu(false);irPartida()}catch(e){conso
 function irPartida(){pg.hidden=true;const ir=()=>{scrollTo(0,0);$('board').scrollIntoView({block:'center'})};ir();setTimeout(ir,250)}
 setInterval(()=>{const n=Date.now(),dt=n-tick;tick=n;if(menuOn||over||rv||!tcSec||!hist.length)return;const k=S.turn;clk[k]-=dt;
  const sec=Math.ceil(clk[k]/1000);if(clk[k]<=10000&&clk[k]>0&&sec!==lowSec){lowSec=sec;if(sec===10&&(!vs||k!==vs.color))snd('tenseconds')}
- if(clk[k]<=0){clk[k]=0;finish(`Tempo esgotado — ${k==='w'?'Pretas':'Brancas'} vencem`,'win',k==='w'?'b':'w')}drawClk()},100);
+ if(clk[k]<=0){clk[k]=0;finish(`Tempo esgotado — ${k==='w'?'Pretas':'Brancas'} vencem`,'win',k==='w'?'b':'w')}const v=gid+fmt(clk.w)+fmt(clk.b)+k+flip;if(v!==relogioVisto){relogioVisto=v;drawClk()}},100);
+var relogioVisto='';
 $('bMv').onclick=()=>{cfg.moves=!cfg.moves;saveCfg();applyCfg()};$('bNew').onclick=newGame;$('tc').onchange=newGame;
 $('bFlip').onclick=()=>{flip=!flip;els.forEach((e,q)=>e&&place(e,q));renderCo();renderHL();drawClk();if(rv)showPos(rv.i)};
 $('bRes').onclick=()=>{if(over)return;const l=vs?(vs.color==='w'?'b':'w'):S.turn,w=l==='w'?'b':'w';finish(`${l==='w'?'Brancas':'Pretas'} desistiram — ${w==='w'?'Brancas':'Pretas'} vencem`,'win',w)};
@@ -778,13 +779,13 @@ const ELO_MIN=1320,ELO_MAX=3190; // faixa calibrada do UCI_Elo da engine; abaixo
 /*BOT_START*/
 // Bot: tenta o Stockfish 19 completo (single-thread, ~95 MB, bem mais forte) e cai para o lite se o arquivo não existir ou o aparelho for fraco
 const APARELHO_FRACO=(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches)||(navigator.deviceMemory&&navigator.deviceMemory<4);
-const BOT_URLS=APARELHO_FRACO?ENG_URLS:['engine/stockfish-19-single.js','stockfish-19-single.js',...ENG_URLS];
+const BOT_URLS=ENG_URLS; // motor leve em todos os aparelhos
 Eng.urls=BOT_URLS;Eng.tmo=APARELHO_FRACO?25000:90000; // dicas e códigos usam o Stockfish completo (mais forte) quando o aparelho aguenta
 const PREC='depth 24 movetime 4500'; // precisão máxima dos códigos: busca profunda, limitada a 4,5 s
 const Bot=Object.assign({},Eng,{w:null,p:null,cur:null,h:null,seq:0,urls:BOT_URLS,tmo:150000}); // worker separado da análise: opções de força não vazam para ela
 async function botPick(s,elo,color,clkMs){const L=legal(s);if(L.length===1)return L[0];await Bot.init();const send=c=>Bot.w.postMessage(c);
  if(elo>ELO_MAX){ // 3200: força máxima, sem o limitador de Elo e com mais tempo (respeitando o relógio)
-  if(!Bot.hset){send('setoption name Hash value '+(APARELHO_FRACO?8:64));Bot.hset=1}
+  if(!Bot.hset){send('setoption name Hash value '+(APARELHO_FRACO?8:16));Bot.hset=1}
   send('setoption name UCI_LimitStrength value false');send('setoption name Skill Level value 20');
   let mt=4000;if(clkMs!=null)mt=Math.max(250,Math.min(6000,clkMs/30));mt=Math.max(30,mt*SPD().f);
   const r=await Bot.go(toFEN(s),'movetime '+Math.round(mt),1);return r&&r[0]?L.find(m=>uciOf(m)===r[0].pv[0])||null:null}
@@ -3239,5 +3240,9 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.c
 .scS i,.scS::before,.scS::after{animation:none!important;box-shadow:none!important}
 .scR,.scBeam,.scQ{display:none!important}
 .pc.scSpawn,.pc.scTpIn,.pc.scTpOut,.pc.scCarga,.pc.scGlow{animation:none!important;filter:none!important}}</style>
+<script>/* Super Chess: o Stockfish não conhece as habilidades, então não gasta memória analisando lance a lance */
+{const jg=judge;judge=function(...a){if(S&&S.x&&!rv)return;return jg.apply(this,a)};
+ if(window.fbPrefetch){const fp=fbPrefetch;fbPrefetch=function(...a){if(S&&S.x&&!rv)return;return fp.apply(this,a)}}}
+</script>
 </body>
 </html>
