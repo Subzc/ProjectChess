@@ -16656,9 +16656,44 @@ body[data-anim=off] .wn,body[data-anim=off] #web line{animation:none}@media(poin
  <section class="pc1"><h3>Como funciona</h3><ul><li>Bullet, Blitz, Padrão e Clássico têm Elo separado, só do Super Chess. Todos começam em 400.</li><li>Vitória rende 100 XP, empate 50 e derrota 25.</li><li>Cada nível dá 2 pontos de habilidade. O nível ${i.l+1} pede ${100+25*(i.l)} XP.</li><li>Só contam partidas com 4 lances ou mais, contra os adversários da busca.</li><li>Contra pessoa real não há habilidades nem XP.</li></ul></section></div>`
   }
 
+  /* atualiza a árvore no lugar (sem recriar a tela), para não piscar ao clicar */
+  function patchTree(h, html) {
+    const box = h.querySelector('#web');
+    if (aba !== 'a' || !box || !box._ok) return false;
+    const t = document.createElement('div');
+    t.innerHTML = html;
+    const nb = t.querySelector('#web');
+    if (!nb) return false;
+    const on = [...box.querySelectorAll('.wn')], nn = [...nb.querySelectorAll('.wn')],
+      os = [...box.querySelectorAll('svg>*')], ns = [...nb.querySelectorAll('svg>*')],
+      inf = h.querySelector('#inf'), ninf = t.querySelector('#inf');
+    if (on.length !== nn.length || os.length !== ns.length) return false;
+    for (const q of ['.sh3', '.pt', '.leg']) {
+      const a = h.querySelector(q), b = t.querySelector(q);
+      if (a && b && a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML
+    }
+    on.forEach((o, i) => {
+      const n = nn[i];
+      if (o.className !== n.className) o.className = n.className;
+      const a = o.firstElementChild, b = n.firstElementChild;
+      if (a && b && a.textContent !== b.textContent) a.textContent = b.textContent
+    });
+    os.forEach((o, i) => {
+      const c = ns[i].getAttribute('class') || '';
+      if ((o.getAttribute('class') || '') !== c) o.setAttribute('class', c)
+    });
+    box.querySelectorAll('.wpop').forEach(e => e.remove());
+    const np = nb.querySelector('.wpop');
+    if (np) box.querySelector('.lay').appendChild(np);
+    if (inf && ninf) inf.innerHTML = ninf.innerHTML;
+    else if (inf) inf.remove();
+    else if (ninf) box.insertAdjacentElement('afterend', ninf);
+    return true
+  }
+
   function hub() {
     const y = pg.scrollTop;
-    page('<div id="hub"></div>');
+    if (!($('hub') && pg.contains($('hub')) && !pg.hidden && pg.dataset.v === 'sc')) page('<div id="hub"></div>');
     pg.firstChild.style.maxWidth = '1440px';
     pg.dataset.v = 'sc';
     pg.scrollTop = y;
@@ -16668,8 +16703,15 @@ body[data-anim=off] .wn,body[data-anim=off] #web line{animation:none}@media(poin
       };
     const i = lvlInfo();
     const c = aba === 'j' ? jogar(i) : arvore();
-    h.innerHTML = `<div class="sc3"><header class="sh3"><div><h1>Super Chess</h1><p class="mut">Cada peça tem uma habilidade. Evolua e monte sua estratégia.</p></div>${aba==='a'?`<div class="xpm"><span class="lvs" title="Nível ${i.l}"><svg viewBox="0 0 48 56" aria-hidden="true"><path d="M24 2 44 9v18c0 14-9 23-20 27C13 50 4 41 4 27V9z" fill="#00000030" stroke="#ffffffd9" stroke-width="3" stroke-linejoin="round"/></svg><b>${i.l}</b></span><div class="xpi"><div class="xr"><span>Nível ${i.l}</span><b>${i.x} / ${i.need} XP</b></div><div class="bar"><i style="width:${i.x/i.need*100}%"></i></div></div></div>`:''}<div class="sctabs"><button data-a="j" class="${aba==='j'?'on':''}">Jogar</button><button data-a="a" class="${aba==='a'?'on':''}">Árvore de habilidades</button>${window.scRegras?'<button data-rg="1">Regras</button>':''}</div></header>${c}</div>`;
-    if (aba === 'a') teia(h);
+    const html = `<div class="sc3"><header class="sh3"><div><h1>Super Chess</h1><p class="mut">Cada peça tem uma habilidade. Evolua e monte sua estratégia.</p></div>${aba==='a'?`<div class="xpm"><span class="lvs" title="Nível ${i.l}"><svg viewBox="0 0 48 56" aria-hidden="true"><path d="M24 2 44 9v18c0 14-9 23-20 27C13 50 4 41 4 27V9z" fill="#00000030" stroke="#ffffffd9" stroke-width="3" stroke-linejoin="round"/></svg><b>${i.l}</b></span><div class="xpi"><div class="xr"><span>Nível ${i.l}</span><b>${i.x} / ${i.need} XP</b></div><div class="bar"><i style="width:${i.x/i.need*100}%"></i></div></div></div>`:''}<div class="sctabs"><button data-a="j" class="${aba==='j'?'on':''}">Jogar</button><button data-a="a" class="${aba==='a'?'on':''}">Árvore de habilidades</button>${window.scRegras?'<button data-rg="1">Regras</button>':''}</div></header>${c}</div>`;
+    if (!patchTree(h, html)) h.innerHTML = html;
+    if (aba === 'a') {
+      const bx = h.querySelector('#web');
+      if (bx && !bx._ok) {
+        teia(h);
+        bx._ok = 1
+      }
+    }
     h.onclick = async e => {
       const d = e.target.closest('button')?.dataset;
       if (!d) return;
