@@ -16065,11 +16065,15 @@ document.addEventListener('pointerdown', e => {
             };
           if (max) w(f, []);
           else
+            /* Ricochete: 2 casas numa diagonal para a frente, bate e volta 1 casa na diagonal oposta
+               (ex.: c2 > b3 > a4 e ricocheteia para b5). Come toda peça inimiga no caminho; peça própria bloqueia. */
             for (const d of [-1, 1]) {
-              const via = at(f, F, d),
+              const mid = at(f, F, d),
+                via = mid >= 0 ? at(mid, F, d) : -1,
                 to = via >= 0 ? at(via, F, -d) : -1;
-              if (to < 8 || to > 55 || !(empty(via) || foe(via)) || !(empty(to) || foe(to))) continue;
-              add(to, [via, to].filter(foe));
+              if (to < 8 || to > 55 || via < 0) continue;
+              if (![mid, via, to].every(q => empty(q) || foe(q))) continue;
+              add(to, [mid, via, to].filter(foe));
               const m = out[out.length - 1];
               m.via = via;
               m.u += 'v' + E.sq(via)
@@ -16429,7 +16433,7 @@ document.addEventListener('pointerdown', e => {
     return {
       J: `Move ${A[a]}, ${cap[m]}.`,
       H: `Avança ${A[a]} (caminho livre), ${cap[m]}.`,
-      C: +a ? `${a} capturas diagonais em sequência.` : 'Anda uma diagonal e depois a oposta, capturando o que estiver nas duas casas. Escolha uma casa de cada vez.',
+      C: +a ? `${a} capturas diagonais em sequência.` : 'Avança 2 casas numa diagonal, ricocheteia e anda 1 casa na diagonal oposta, comendo toda peça inimiga que estiver no caminho. Escolha uma casa de cada vez.',
       G: 'Dois saltos em L no mesmo turno.',
       T: ['Teleporta para uma casa vazia.', 'Teleporta sobre um inimigo e o destrói.', 'Teleporta para qualquer casa, comendo o que houver.'][a],
       B: `Raio ${A[a]}: destrói até ${m} inimigos numa direção.`,
