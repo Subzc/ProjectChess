@@ -12656,7 +12656,7 @@ body[data-anim=off] .pc.scSpawn,body[data-anim=off] .pc.scTpIn,body[data-anim=of
       for (const m of lg) h += `<div class="scS ${SP[armado]}T" style="${pos(m.t)}"></div>`
     }
     for (const m of lg)
-      if (m.real) h += `<div class="scS skT" style="${pos(m.t)}"></div>`;
+      if (m.real || m.passo) h += `<div class="scS skT" style="${pos(m.t)}"></div>`;
     if (qx) h += `<div class="scS orig" style="${pos(qx.f)}"></div>`;
     const fx = $('scfx');
     if (fx._h !== h || !fx.firstChild) {
@@ -12819,7 +12819,18 @@ body[data-anim=off] .pc.scSpawn,body[data-anim=off] .pc.scTpIn,body[data-anim=of
           t: m.via,
           passo: m
         })
+      for (const m of ric)
+        if (m.sp === 'sk' && !L.some(y => y.t === m.t)) L.push({
+          ...m,
+          real: m
+        })
     }
+    /* torre e bispo: alvos da habilidade também aparecem ao segurar a peça */
+    for (const m of legal(S))
+      if (m.f === q && (m.sp === 'fort' || m.sp === 'ray') && !armado && !L.some(y => y.t === m.t)) L.push({
+        ...m,
+        real: m
+      });
     ricCancel();
     lg = L;
     renderHL()
@@ -16421,7 +16432,8 @@ document.addEventListener('pointerdown', e => {
       dist = 0;
     const put = () => {
       lay.style.transform = `translate(${V.x}px,${V.y}px) scale(${V.z})`;
-      lay.classList.toggle('far', V.z < .55)
+      lay.classList.toggle('far', V.z < .55);
+      lay.style.setProperty('--iz', Math.min(3.2, Math.max(1, .9 / V.z)).toFixed(2))
     };
     if (!V.z) {
       V.z = Math.max(.08, Math.min(box.clientWidth, box.clientHeight) / 2750);
@@ -16473,7 +16485,7 @@ document.addEventListener('pointerdown', e => {
       if (tap) {
         const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-n]');
         if (el) {
-          sel = el.dataset.n;
+          sel = sel === el.dataset.n ? '' : el.dataset.n;
           window.beep && beep(520, .09, .12);
           hub()
         }
@@ -16530,7 +16542,12 @@ document.addEventListener('pointerdown', e => {
         cd = n.fx && cdOf(n.id, D_.own);
       info = `<b style="color:${COL[n.k]}">${esc(n.n)}</b> <small class="mut">${NM[n.k]}</small><p>${n.fx?desc(n):'Em breve: esta habilidade ainda está em desenvolvimento.'}</p><small class="mut">Custo ${n.c} · Requer ${req}${n.fx?' · '+(cd>=999?'1 vez por partida':'RKYQU'.includes(n.fx[0])?'Passiva':cd?'Recarga '+cd:'Sem recarga'):''}</small>${has(n.id)||!n.fx?'':`<button class="go" data-sk="${n.id}">Adquirir</button>`}`
     }
-    return `<div class="pt">Pontos livres: <b>${points()}</b><span style="flex:1"></span><button data-zo="1">−</button><button data-zi="1">+</button><button data-ctr="1">Centralizar</button><button data-reset>Redistribuir</button></div><div class="leg"><i class="have"></i>Desbloqueada <i class="can"></i>Disponível <i class="no"></i>Bloqueada <i class="soon"></i>Em breve</div><div id="web"><div>${'<i></i>'.repeat(14)}</div><div class="lay"><svg width="${SZ}" height="${SZ}">${g}${rg}${ed}</svg>${hubs}${nodes}</div></div><div class="bx" id="inf">${info}</div>`
+    const pop = n ? (() => {
+      const req = [n.any && 'um de: ' + nm(n.any).join(', '), n.all && 'e também: ' + nm(n.all).join(', ')].filter(Boolean).join(' · ') || 'núcleo',
+        cd = n.fx && cdOf(n.id, D_.own);
+      return `<div class="wpop" style="left:${n.x|0}px;top:${(n.y+(n.c>=5?68:58))|0}px;--c:${COL[n.k]}"><button class="x" data-pcl="1" aria-label="Fechar">×</button><h5>${esc(n.n)}</h5><small class="mut">${NM[n.k]} · custo ${n.c}</small><p>${n.fx?desc(n):'Em breve: esta habilidade ainda está em desenvolvimento.'}</p><small class="mut">Requer ${req}${n.fx?' · '+(cd>=999?'1 vez por partida':'RKYQU'.includes(n.fx[0])?'Passiva':cd?'Recarga '+cd:'Sem recarga'):''}</small>${has(n.id)?'<div class="ok">✓ Desbloqueada</div>':!n.fx?'':`<button class="go" data-sk="${n.id}">Adquirir</button>`}</div>`
+    })() : '';
+    return `<div class="pt">Pontos livres: <b>${points()}</b><span style="flex:1"></span><button data-zo="1">−</button><button data-zi="1">+</button><button data-ctr="1">Centralizar</button><button data-reset>Redistribuir</button></div><div class="leg"><i class="have"></i>Desbloqueada <i class="can"></i>Disponível <i class="no"></i>Bloqueada <i class="soon"></i>Em breve</div><div id="web"><div>${'<i></i>'.repeat(14)}</div><div class="lay"><svg width="${SZ}" height="${SZ}">${g}${rg}${ed}</svg>${hubs}${nodes}${pop}</div></div>${n?'':`<div class="bx" id="inf">${info}</div>`}`
   }
   css.textContent = `#hub{max-width:920px;margin:0 auto;color:var(--ink)}#hub button{font:700 14px var(--sans);color:var(--ink);background:var(--raise);border:0;border-bottom:3px solid #0005;border-radius:8px;padding:11px 14px;cursor:pointer}#hub button:hover{background:var(--raise2)}
 #hub button.on,#hub button.go{background:var(--acc);color:var(--onacc)}#hub .mut{color:var(--mut)}#hub .top,#hub .pt{display:flex;gap:10px;align-items:center}#hub h2{flex:1;margin:0}#hub .bar{height:8px;background:var(--panel);border-radius:4px;margin:8px 0}#hub .bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
@@ -16675,6 +16692,10 @@ body[data-anim=off] .wn,body[data-anim=off] #web line{animation:none}@media(poin
       }
       if (d.a) {
         aba = d.a;
+        return hub()
+      }
+      if (d.pcl) {
+        sel = '';
         return hub()
       }
       if ('reset' in d) {
@@ -16932,5 +16953,11 @@ body[data-anim=off] .wn,body[data-anim=off] #web line{animation:none}@media(poin
   }
 }
 </script>
+<style>
+.wpop{position:absolute;transform:translate(-50%,0) scale(var(--iz,1));transform-origin:50% 0;width:320px;z-index:5;cursor:default;background:var(--panel2);border:1px solid var(--c);border-radius:12px;padding:14px 16px;box-shadow:0 12px 32px #000b;color:var(--ink);font:14px/1.45 var(--sans);text-align:left}
+.wpop::before{content:"";position:absolute;left:50%;top:-8px;width:14px;height:14px;background:var(--panel2);border-left:1px solid var(--c);border-top:1px solid var(--c);transform:translateX(-50%) rotate(45deg)}
+.wpop h5{margin:0 0 2px;font:800 17px var(--sans);color:var(--c);padding-right:26px}.wpop p{margin:8px 0}.wpop small{display:block}.wpop .go{margin-top:10px;width:100%}.wpop .ok{margin-top:10px;font-weight:700;color:var(--acc2)}
+.wpop .x{position:absolute;right:8px;top:8px;min-height:0!important;padding:1px 9px!important;font-size:16px!important;background:transparent!important;border:0!important}
+</style>
 </body>
 </html>
