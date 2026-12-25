@@ -5526,14 +5526,36 @@ let idb = (k, v) => new Promise(res => {
     q.onerror = () => res()
   }
 });
+const shrinkImg = (u, max, q) => new Promise(res => {
+  if (u.length < 250000) return res(u);
+  try {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        const x = c.getContext('2d'); x.fillStyle = '#222'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+        const o = c.toDataURL('image/jpeg', q); c.width = c.height = 0; res(o)
+      } catch (e) { res(null) }
+    };
+    im.onerror = () => res(null);
+    im.src = u
+  } catch (e) { res(null) }
+});
 const file = cb => {
   const i = document.createElement('input');
   i.type = 'file';
   i.accept = 'image/*';
   i.onchange = () => {
+    const f0 = i.files && i.files[0];
+    if (!f0) return;
+    if (f0.size > 25e6) return toast('Imagem grande demais. Escolha uma menor que 25 MB.', 'err');
     const f = new FileReader();
-    f.onload = () => cb(f.result);
-    f.readAsDataURL(i.files[0])
+    f.onload = () => shrinkImg(f.result, 1280, .86).then(u => {
+      if (!u && f.result.length > 8e6) return toast('Não consegui reduzir essa imagem. Escolha uma menor.', 'err');
+      cb(u || f.result)
+    });
+    f.readAsDataURL(f0)
   };
   i.click()
 };
@@ -6154,7 +6176,8 @@ document.addEventListener('pointerover', e => {
       return false
     }
     // usa a mesma versão do SDK que o cloud.js já carregou
-    const url = performance.getEntriesByType('resource').map(e => e.name).find(n => /gstatic\.com\/firebasejs\/.+\/firebase-app\.js/.test(n));
+    let url = performance.getEntriesByType('resource').map(e => e.name).find(n => /gstatic\.com\/firebasejs\/.+\/firebase-app\.js/.test(n));
+    if (!url && window.fbUrlFallback) url = await window.fbUrlFallback();
     if (!url) {
       toast('Não encontrei o Firebase carregado.', 'err');
       return false
@@ -9380,7 +9403,8 @@ body.pip #bFs {
   async function fdb() {
     if (db) return true;
     if (!logado()) return false;
-    const url = performance.getEntriesByType('resource').map(e => e.name).find(n => /gstatic\.com\/firebasejs\/.+\/firebase-app\.js/.test(n));
+    let url = performance.getEntriesByType('resource').map(e => e.name).find(n => /gstatic\.com\/firebasejs\/.+\/firebase-app\.js/.test(n));
+    if (!url && window.fbUrlFallback) url = await window.fbUrlFallback();
     if (!url) return false;
     const A = await import(url);
     F = await import(url.replace('firebase-app', 'firebase-firestore'));
@@ -14142,6 +14166,7 @@ nbStaff.onclick = staffPage;
   }));
   /* devolve as linhas [{d,k,v,pv}] como o Eng.go; go = argumentos do comando "go" */
   async function pmGo(fen, go, mpv) {
+    if (window.MOB && typeof anRun === 'function') return (await anRun(fen, go, mpv)) || [];
     const x = await worker();
     if (!x) return [];
     if (cur) {
@@ -15732,9 +15757,67 @@ document.addEventListener('pointerdown', e => {
     };
   let D_ = load_();
   const save = () => {
+    D_.ts = Date.now();
     try {
       localStorage.setItem(KEY, JSON.stringify(D_))
     } catch (e) {}
+    window.scPush && scPush()
+  };
+  /* sincronização entre aparelhos: XP = o maior; habilidades = união (se couber nos pontos do nível); "redefinir" mais novo vence */
+  window.SCSYNC = {
+    get: () => D_,
+    merge(r) {
+      if (!r || typeof r !== 'object') return false;
+      const a = D_, b = {xp: +r.xp || 0, own: Array.isArray(r.own) ? r.own : [], log: Array.isArray(r.log) ? r.log : [], gr: Array.isArray(r.gr) ? r.gr : [], ts: +r.ts || 0, rs: +r.rs || 0}, ok = id => typeof id === 'string' && NODE[id];
+      const m = {xp: Math.max(a.xp || 0, b.xp), ts: Math.max(a.ts || 0, b.ts), rs: Math.max(a.rs || 0, b.rs)};
+      let own;
+      if ((a.rs || 0) > b.ts) own = a.own.slice(); else if (b.rs > (a.ts || 0)) own = b.own.slice(); else own = [...new Set([...a.own, ...b.own])];
+      own = own.filter(ok);
+      let l = 1, x = m.xp;
+      while (x >= 100 + 25 * (l - 1)) { x -= 100 + 25 * (l - 1); l++ }
+      const cost = o => o.reduce((s, id) => s + NODE[id].c, 0);
+      if (cost(own) > l * 2 - 1) own = ((a.xp || 0) >= b.xp ? a.own : b.own).filter(ok);
+      m.own = own;
+      m.gr = [...new Set([...(a.gr || []), ...b.gr])];
+      const seen = new Set();
+      m.log = [...(a.log || []), ...b.log].filter(e => { const k = e.t + '|' + e.r; if (seen.has(k)) return false; seen.add(k); return true }).sort((p, q) => q.t - p.t).slice(0, 20);
+      const mudou = a.xp !== m.xp || JSON.stringify(a.own.slice().sort()) !== JSON.stringify(own.slice().sort());
+      D_ = m;
+      try { localStorage.setItem(KEY, JSON.stringify(D_)) } catch (e) {}
+      return mudou
+    }
+  };
+  /* usado pela aba Staff: conceder níveis/XP (a própria conta ou presentes enviados pela Staff) */
+  window.SCXP = {
+    level: () => lvlInfo().l,
+    xp(n, quem) {
+      n = Math.max(0, Math.min(1e6, Math.floor(+n || 0)));
+      D_.xp += n;
+      D_.log = [{t: Date.now(), tc: '-', r: 's', xp: n, n: quem || 'Staff', e: 0}, ...(D_.log || [])].slice(0, 20);
+      save();
+      return {level: lvlInfo().l}
+    },
+    levels(n, quem) {
+      n = Math.max(0, Math.min(100, Math.floor(+n || 0)));
+      let g = 0;
+      for (let i = 0; i < n; i++) { const need = lvlInfo().need; D_.xp += need; g += need }
+      D_.log = [{t: Date.now(), tc: '-', r: 's', xp: g, n: quem || 'Staff', e: 0}, ...(D_.log || [])].slice(0, 20);
+      save();
+      return {level: lvlInfo().l}
+    },
+    grants(list) {
+      D_.gr = D_.gr || [];
+      let n = 0, lv = 0, xp = 0;
+      for (const g of list || []) {
+        if (!g || !g.id || D_.gr.includes(g.id)) continue;
+        D_.gr.push(g.id);
+        if (+g.lv > 0) { SCXP.levels(Math.min(100, +g.lv), 'Staff'); lv += Math.min(100, +g.lv) }
+        if (+g.xp > 0) { SCXP.xp(Math.min(1e6, +g.xp), 'Staff'); xp += Math.min(1e6, +g.xp) }
+        n++
+      }
+      if (n) save();
+      return {n, txt: [lv ? '+' + lv + ' nível(is)' : '', xp ? '+' + xp + ' XP' : ''].filter(Boolean).join(' e ')}
+    }
   };
   /* id: [nome, texto, recarga em turnos] ; o custo é o grau (1, 2 ou 3) */
   const DATA = {
@@ -16544,7 +16627,8 @@ document.addEventListener('pointerdown', e => {
     fim(t, k, w);
     if (!S || !S.x || !vs || vs.online || rv || hist.length < 4 || pago === gid) return;
     pago = gid;
-    const g = xpGanho(k, w),
+    const mx = window.xpEventMult ? xpEventMult() : 1,
+      g = Math.round(xpGanho(k, w) * mx),
       a = lvlInfo().l;
     D_.xp += g;
     D_.log = [{
@@ -16557,7 +16641,7 @@ document.addEventListener('pointerdown', e => {
     }, ...(D_.log || [])].slice(0, 20);
     save();
     const n = lvlInfo().l;
-    setTimeout(() => toast(`+${g} XP no Super Chess` + (n > a ? ` · Nível ${n}! +2 pontos` : '')), 900)
+    setTimeout(() => toast(`+${g} XP no Super Chess` + (mx > 1 ? ` (evento ${mx}x)` : '') + (n > a ? ` · Nível ${n}! +2 pontos` : '')), 900)
   };
   /* ===== janela própria ===== */
   const css = document.createElement('style');
@@ -17119,6 +17203,7 @@ body[data-anim=off] .wn,body[data-anim=off] #web line{animation:none}@media(poin
       }
       if ('reset' in d) {
         D_.own = [];
+        D_.rs = Date.now();
         save();
         return hub()
       }
@@ -17379,5 +17464,175 @@ body[data-anim=off] .wn,body[data-anim=off] #web line{animation:none}@media(poin
 .wpop h5{margin:0 0 2px;font:800 17px var(--sans);color:var(--c);padding-right:26px}.wpop p{margin:8px 0}.wpop small{display:block}.wpop .go{margin-top:10px;width:100%}.wpop .ok{margin-top:10px;font-weight:700;color:var(--acc2)}
 .wpop .x{position:absolute;right:8px;top:8px;min-height:0!important;padding:1px 9px!important;font-size:16px!important;background:transparent!important;border:0!important}
 </style>
+<script>
+/* ===== SINCRONIZAÇÃO ENTRE APARELHOS: Super Chess (nível, XP, habilidades) e perfil (foto, banner, status, amigos, postagens) =====
+   Usa os documentos users/{uid}/sync/super e users/{uid}/sync/profile (as regras atuais de "sync" já liberam o dono). */
+(()=>{
+const FIELDS=['av','ban','st','am','po'],meU=()=>{const C=window.Cloud;return C&&C.user&&C.profile?C.user.uid:''};
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const tsLoc=()=>{try{return JSON.parse(lsGet('pc.pts'+meU())||'{}')}catch(e){return{}}};
+const tsSave=t=>{try{Storage.prototype.setItem.call(localStorage,'pc.pts'+meU(),JSON.stringify(t))}catch(e){}};
+let busy=false,pushT=0,pushSC=0;
+let urlP=null;
+window.fbUrlFallback=()=>urlP||(urlP=(async()=>{try{const t=await(await fetch('js/cloud.js')).text();let v=(t.match(/gstatic\.com\/firebasejs\/(\d+\.\d+\.\d+)\//)||[])[1];if(!v)v=(t.match(/['"`](\d{1,2}\.\d{1,2}\.\d{1,2})['"`]/)||[])[1];return v?`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`:null}catch(e){return null}})().then(u=>{if(!u)urlP=null;return u}));
+let FBP=null;
+async function fbLoad(){if(window.__FBMOCK)return window.__FBMOCK;if(FBP)return FBP;
+ FBP=(async()=>{let url=performance.getEntriesByType('resource').map(e=>e.name).find(n=>/gstatic\.com\/firebasejs\/[^/]+\/firebase-app\.js/.test(n));
+  if(!url)url=await window.fbUrlFallback(); // a lista de recursos do navegador pode estar cheia (comum no celular): lê a versão no próprio cloud.js
+  if(!url)throw new Error('não achei o SDK do Firebase');
+  const A=await import(url),F=await import(url.replace('firebase-app','firebase-firestore')),app=A.getApps()[0];if(!app)throw new Error('o Firebase ainda não iniciou');
+  return{F,db:F.getFirestore(app)}})().catch(e=>{FBP=null;throw e});return FBP}
+async function cloud(){if(!meU())return null;return fbLoad()}
+window.fbLoad=fbLoad;
+/* reduz a foto antes de enviar (limite de 1 MB por documento no Firestore) */
+const shrink=(u,max,q)=>new Promise(res=>{try{const i=new Image();i.onload=()=>{try{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))}catch(e){res(u.length<350000?u:null)}};i.onerror=()=>res(u.length<350000?u:null);i.src=u}catch(e){res(u.length<350000?u:null)}});
+async function locVal(f){const id=meU();if(f==='av'||f==='ban')return await idb(id+f)||null;const v=lsGet('pc.'+f+id);return v==null?null:(f==='st'?v:JSON.parse(v))}
+async function applyVal(f,v){const id=meU();window.__profApply=1;try{if(f==='av'||f==='ban')await idb(id+f,v);else Storage.prototype.setItem.call(localStorage,'pc.'+f+id,f==='st'?String(v):JSON.stringify(v))}finally{window.__profApply=0}}
+const mark=f=>{if(!meU())return;const t=tsLoc();t[f]=Date.now();tsSave(t);clearTimeout(pushT);pushT=setTimeout(()=>profPush().catch(()=>{}),1500)};
+/* marca as mudanças feitas neste aparelho */
+{const ib0=idb;idb=async(k,v)=>{const r=await ib0(k,v);if(v!==undefined&&!window.__profApply){const id=meU();if(id&&(k===id+'av'||k===id+'ban'))mark(k.slice(id.length))}return r};
+ const si=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){si.call(this,k,v);if(this===localStorage&&!window.__profApply){const id=meU();if(id)for(const f of['st','am','po'])if(k==='pc.'+f+id)mark(f)}}}
+async function profPush(){const c=await cloud();if(!c)return;const t=tsLoc(),o={ts:{}};
+ for(const f of FIELDS){if(!t[f])continue;let v=await locVal(f);if(v==null)continue;if(f==='av')v=await shrink(v,320,.86);if(f==='ban')v=await shrink(v,1100,.72);if(v==null)continue;o[f]=v;o.ts[f]=t[f]}
+ if(!Object.keys(o.ts).length)return;await c.F.setDoc(c.F.doc(c.db,'users',meU(),'sync','profile'),o,{merge:true})}
+async function profPull(){const c=await cloud();if(!c)return;
+ const s=await c.F.getDoc(c.F.doc(c.db,'users',meU(),'sync','profile')),R=s.exists()?s.data():{},rt=R.ts||{},lt=tsLoc();let mudou=false,enviar=false;
+ for(const f of FIELDS){const r=+rt[f]||0;let l=+lt[f]||0;
+  if(r>l&&R[f]!=null){await applyVal(f,R[f]);lt[f]=r;mudou=true}
+  else{if(!l){const v=await locVal(f);if(v!=null&&v!==''&&!(Array.isArray(v)&&!v.length)){l=lt[f]=1+Math.random()*.5}} // dado antigo, ainda sem data: vale menos que qualquer troca nova (o desempate aleatório faz os dois aparelhos convergirem)
+   if(l>r)enviar=true}}
+ tsSave(lt);
+ if(mudou){try{avatar()}catch(e){}if(pg&&!pg.hidden&&pg.querySelector('.pfi')){const tb=pg.querySelector('[data-tb].on');showProfile(tb?tb.dataset.tb:'geral')}toast('Perfil sincronizado: foto e dados atualizados.')}
+ if(enviar)await profPush()}
+/* ---- Super Chess ---- */
+window.scPush=()=>{clearTimeout(pushSC);pushSC=setTimeout(()=>scSend().catch(()=>{}),1500)};
+async function scSend(){const c=await cloud();if(!c||!window.SCSYNC)return;await c.F.setDoc(c.F.doc(c.db,'users',meU(),'sync','super'),{d:JSON.stringify(SCSYNC.get()),at:Date.now()})}
+async function scPull(){const c=await cloud();if(!c||!window.SCSYNC)return;
+ const s=await c.F.getDoc(c.F.doc(c.db,'users',meU(),'sync','super'));let R=null;if(s.exists()){try{R=JSON.parse(s.data().d)}catch(e){}}
+ const mudou=R?SCSYNC.merge(R):false;
+ if(mudou){toast('Super Chess sincronizado: nível e habilidades atualizados.');if(pg&&!pg.hidden&&pg.querySelector('.sc3')&&window.abrirSuper)abrirSuper()}
+ const L=SCSYNC.get(),igual=R&&R.xp===L.xp&&JSON.stringify((R.own||[]).slice().sort())===JSON.stringify(L.own.slice().sort())&&(R.rs||0)===(L.rs||0);
+ if(!igual&&(L.xp||L.own.length))await scSend()}
+let ultErr=0;
+const msgErr=e=>{const c=e&&e.code||'';return c==='permission-denied'?'o Firestore bloqueou a leitura/gravação de "sync" (confira as regras)':c==='unavailable'?'sem conexão com o Firestore':(e&&e.message)||String(e)};
+async function tudo(manual){if(busy){if(manual)toast('Já estou sincronizando…');return}
+ if(!meU()){if(manual)toast('Entre na sua conta para sincronizar.','err');return}
+ busy=true;const erros=[];
+ try{await scPull().catch(e=>{console.warn('sync super:',e);erros.push('Super Chess: '+msgErr(e))});await profPull().catch(e=>{console.warn('sync perfil:',e);erros.push('Perfil: '+msgErr(e))})}
+ finally{busy=false}
+ window.syncStatus={at:Date.now(),erros};
+ if(erros.length){if(manual||Date.now()-ultErr>300000){ultErr=Date.now();toast('Falha ao sincronizar. '+erros.join(' | '),'err')}}
+ else if(manual)toast('Sincronizado. Nível do Super Chess e perfil estão atualizados neste aparelho.')}
+window.syncTudo=tudo;
+const botao=()=>{const b=document.createElement('button');b.type='button';b.className='syncb';b.textContent='Sincronizar agora';b.onclick=async()=>{b.disabled=true;b.textContent='Sincronizando…';try{await tudo(true)}finally{b.disabled=false;b.textContent='Sincronizar agora'}};return b};
+new MutationObserver(()=>{const h=pg&&pg.querySelector('.sh3 > div:first-child, .sh3');if(h&&pg.querySelector('.sc3')&&!pg.querySelector('.sc3 .syncb')){const x=pg.querySelector('.sc3 .sh3');if(x)x.appendChild(botao())}
+ const p=pg&&pg.querySelector('.pfn');if(p&&!p.querySelector('.syncb'))p.appendChild(botao())}).observe(pg,{childList:true,subtree:true});
+let ult='';setInterval(()=>{const u=meU();if(!u){ult='';return}if(u!==ult){ult=u;tudo()}},3000);
+setInterval(()=>{if(ult&&!document.hidden)tudo()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ult)tudo()});
+})();
+</script>
+<script>
+/* ===== STAFF: conceder níveis/XP no Super Chess e criar eventos de XP (2x, 3x...) ===== */
+(()=>{
+const meU=()=>{const C=window.Cloud;return C&&C.user&&C.profile?C.user.uid:''},escH=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS='pc.xpev',fmt=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+let evs=[];try{evs=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){}
+window.__xpEv=evs;
+window.xpEventMult=()=>{const n=Date.now();let m=1;for(const e of window.__xpEv||[])if(e.from<=n&&n<e.to)m=Math.max(m,+e.mult||1);return m};
+window.xpEventInfo=()=>{const n=Date.now();return(window.__xpEv||[]).filter(e=>e.from<=n&&n<e.to).sort((a,b)=>b.mult-a.mult)[0]||null};
+const saveEv=L=>{window.__xpEv=L;try{localStorage.setItem(LS,JSON.stringify(L))}catch(e){}};
+const evRef=c=>c.F.doc(c.db,'events','xp');
+async function evPull(){if(!meU())return;const c=await fbLoad(),s=await c.F.getDoc(evRef(c));saveEv(s.exists()?(s.data().list||[]):[]);
+ const a=xpEventInfo();if(a){let seen=[];try{seen=JSON.parse(localStorage.getItem('pc.evseen')||'[]')}catch(e){}if(!seen.includes(a.id)){seen.push(a.id);try{localStorage.setItem('pc.evseen',JSON.stringify(seen.slice(-20)))}catch(e){}toast(`Evento ativo: ${a.mult}x de XP no Super Chess até ${fmt(a.to)}!`)}}}
+async function grantPull(){if(!meU()||!window.SCXP)return;const c=await fbLoad(),s=await c.F.getDoc(c.F.doc(c.db,'grants',meU()));if(!s.exists())return;const r=SCXP.grants(s.data().list||[]);if(r.n)toast(`Presente da Staff no Super Chess: ${r.txt}. Agora você está no nível ${SCXP.level()}!`)}
+let ult='';const tick=async()=>{const u=meU();if(!u){ult='';return}ult=u;try{await evPull()}catch(e){}try{await grantPull()}catch(e){}};
+setInterval(()=>{const u=meU();if(u&&u!==ult)tick()},4000);setInterval(()=>{if(ult&&!document.hidden)tick()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ult)tick()});
+/* faixa "2x XP" no topo do Super Chess */
+new MutationObserver(()=>{const h=pg.querySelector('.sc3 .sh3 > div:first-child');if(h&&!h.querySelector('.evb')){const a=xpEventInfo();if(a)h.insertAdjacentHTML('beforeend',`<div class="evb">${a.mult}x XP · ${escH(a.title)} · até ${fmt(a.to)}</div>`)}}).observe(pg,{childList:true,subtree:true});
+/* ---------- painel dentro da aba Staff ---------- */
+const errTxt=e=>e&&e.code==='permission-denied'?'as regras do Firestore ainda não liberam isso para administradores (publique o firestore.rules novo)':(e&&e.message)||String(e);
+function evStatus(e){const n=Date.now();return n>=e.to?['Encerrado','off']:n<e.from?['Agendado','soon']:['Ativo','on']}
+function scStaffUI(){const top=pg.querySelector('.sf-top');if(!top||pg.querySelector('#sfSC'))return;
+ const now=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+ top.insertAdjacentHTML('afterend',`<div class="bx" id="sfSC"><h3>Super Chess</h3>
+ <div class="sfg"><b>Conceder níveis ou XP</b><small class="mut">Deixe o nome vazio para aplicar na sua própria conta. Para outro jogador, ele recebe ao abrir o site (até 1 minuto).</small>
+  <div class="sfr"><input id="gvU" placeholder="Nome de usuário (vazio = você)" autocomplete="off" autocapitalize="off"><select id="gvT"><option value="lv">Níveis</option><option value="xp">XP</option></select><input id="gvN" type="number" min="1" max="100000" value="1" aria-label="Quantidade"><button class="pri" id="gvGo" type="button">Conceder</button></div><small id="gvMsg" class="mut"></small></div>
+ <div class="sfg"><b>Eventos de XP</b><small class="mut">Valem para todos os jogadores enquanto estiverem ativos (ex.: 2x XP no fim de semana).</small>
+  <div class="sfr"><input id="evT" placeholder="Título (ex.: Fim de semana 2x XP)" maxlength="40"><select id="evM"><option value="1.5">1,5x</option><option value="2" selected>2x</option><option value="3">3x</option><option value="5">5x</option></select></div>
+  <div class="sfr"><label class="sfl">Início <input id="evS" type="datetime-local" value="${now}"></label><select id="evD"><option value="1">1 hora</option><option value="3">3 horas</option><option value="6">6 horas</option><option value="12">12 horas</option><option value="24" selected>24 horas</option><option value="48">2 dias</option><option value="168">7 dias</option></select><button class="pri" id="evGo" type="button">Criar evento</button></div>
+  <small id="evMsg" class="mut"></small><div id="evList"></div></div></div>`);
+ const $$=id=>pg.querySelector('#'+id),say=(id,t)=>{const e=$$(id);if(e)e.textContent=t};
+ const draw=()=>{const L=(window.__xpEv||[]).slice().sort((a,b)=>b.from-a.from).slice(0,12);$$('evList').innerHTML=L.length?L.map(e=>{const[t,k]=evStatus(e);return`<div class="evi"><span class="evs ${k}">${t}</span><b>${e.mult}x</b><span>${escH(e.title)}</span><small>${fmt(e.from)} a ${fmt(e.to)}</small>${k!=='off'?`<button type="button" data-e="${e.id}" data-a="end">Encerrar</button>`:`<button type="button" data-e="${e.id}" data-a="del">Apagar</button>`}</div>`}).join(''):'<small class="mut">Nenhum evento criado.</small>';
+  $$('evList').querySelectorAll('button').forEach(b=>b.onclick=()=>change(b.dataset.e,b.dataset.a))};
+ const write=async fn=>{const c=await fbLoad(),s=await c.F.getDoc(evRef(c)),L=fn((s.exists()?s.data().list:[])||[]);await c.F.setDoc(evRef(c),{list:L,by:meU(),at:Date.now()});saveEv(L);draw()};
+ const change=async(id,a)=>{try{await write(L=>a==='del'?L.filter(e=>e.id!==id):L.map(e=>e.id===id?{...e,to:Date.now()}:e));say('evMsg',a==='del'?'Evento apagado.':'Evento encerrado.')}catch(e){say('evMsg','Falhou: '+errTxt(e))}};
+ evPull().then(draw).catch(()=>draw());draw();
+ $$('evGo').onclick=async()=>{const from=$$('evS').value?new Date($$('evS').value).getTime():Date.now(),dur=(+$$('evD').value||24)*3600e3,mult=+$$('evM').value||2;
+  if(!(from>0)){say('evMsg','Data de início inválida.');return}
+  const ev={id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),title:($$('evT').value.trim()||mult+'x XP').slice(0,40),mult,from,to:from+dur};
+  say('evMsg','Criando…');try{await write(L=>[...L.filter(e=>e.to>Date.now()-864e5),ev]);say('evMsg',`Evento criado: ${mult}x XP de ${fmt(ev.from)} até ${fmt(ev.to)}.`);tick()}catch(e){say('evMsg','Falhou: '+errTxt(e))}};
+ $$('gvGo').onclick=async()=>{const nome=$$('gvU').value.trim().toLowerCase(),t=$$('gvT').value,n=Math.max(1,Math.min(t==='lv'?100:100000,Math.floor(+$$('gvN').value||0))),C=window.Cloud,eu=((C&&C.profile&&C.profile.username)||'').toLowerCase();
+  if(!window.SCXP){say('gvMsg','O Super Chess não está carregado.');return}
+  say('gvMsg','Enviando…');
+  try{if(!nome||nome===eu){const r=t==='lv'?SCXP.levels(n,'Staff'):SCXP.xp(n,'Staff');say('gvMsg',`Pronto: ${t==='lv'?n+' nível(is)':n+' XP'} na sua conta. Agora você está no nível ${r.level}.`);return}
+   const c=await fbLoad(),us=await c.F.getDoc(c.F.doc(c.db,'usernames',nome));if(!us.exists()){say('gvMsg','Jogador não encontrado.');return}
+   const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),by:meU(),at:Date.now(),[t]:n};
+   await c.F.setDoc(c.F.doc(c.db,'grants',us.data().uid),{list:c.F.arrayUnion(g)},{merge:true});
+   say('gvMsg',`Enviado para ${nome}: ${t==='lv'?n+' nível(is)':n+' XP'}. Ele recebe ao abrir o site (até 1 minuto).`)}
+  catch(e){say('gvMsg','Falhou: '+errTxt(e))}}}
+{const sp0=staffPage;staffPage=function(){sp0.apply(this,arguments);try{scStaffUI()}catch(e){console.warn(e)}};const nb=document.getElementById('bStaff');if(nb)nb.onclick=()=>staffPage()}
+})();
+</script>
+<style>
+.sfg{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}.sfg:first-of-type{border-top:0}
+.sfr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sfr input,.sfr select{flex:1 1 150px;min-width:0}.sfr input[type=number]{flex:0 0 100px}.sfl{display:flex;gap:6px;align-items:center;flex:1 1 220px}
+.evi{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.evi small{color:var(--mut);flex:1 1 100%}
+.evs{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#444}.evs.on{background:#2f9e5f}.evs.soon{background:#c98a1b}.evs.off{background:#555;color:#bbb}
+.evb{display:inline-flex;gap:8px;align-items:center;background:linear-gradient(90deg,#f59e0b,#ef4444);color:#1b0b00;font-weight:800;padding:6px 14px;border-radius:999px;margin-top:8px}
+.syncb{margin-top:8px;font-weight:700;border-color:var(--acc);color:var(--acc2)}.sc3 .sh3 .syncb{margin:0 0 0 12px}
+</style>
+<style>
+/* ===== modo leve (celular): menos efeitos, menos memória ===== */
+html.lite *,html.lite *::before,html.lite *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.lite body{background-attachment:scroll}
+html.lite .rip{display:none!important}
+html.lite .fly button,html.lite #menu .cards .card,html.lite .md,html.lite #toast{animation:none!important}
+html.lite .gtag.tgm::after{display:none}
+html.lite #aLive.pl .lvd{animation:none}
+html.lite .bx,html.lite .card{box-shadow:none}
+html.lite button,html.lite .card,html.lite nav button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html.lite .gh,html.lite .tbl tr{content-visibility:auto;contain-intrinsic-size:auto 56px}
+html.lite img{image-rendering:auto}
+</style>
+<script>
+/* ===== PROTEÇÃO DO CELULAR: poucos motores ao mesmo tempo, memória pequena, motor travado é reiniciado ===== */
+(()=>{
+const coarse=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+const MOB=window.MOB=window.__FORCEMOB!==undefined?!!window.__FORCEMOB:(!!(typeof APARELHO_FRACO!=='undefined'&&APARELHO_FRACO)||(coarse&&Math.min(innerWidth,innerHeight)<=900)||!!(navigator.deviceMemory&&navigator.deviceMemory<=4));
+document.documentElement.classList.toggle('lite',MOB);
+const eng=[Eng,Bot,typeof AN!=='undefined'?AN:null].filter(Boolean),MAXLIVE=MOB?2:4,IDLE=o=>window.__IDLE||(MOB?(o===Bot?30000:10000):90000),WD=()=>window.__WD||90000;
+const kill=(o,force)=>{if(!o.w&&!o.p)return;if(!force&&(o.cur||o._busy||Date.now()-(o._lu||0)<2000))return;try{o.w&&o.w.terminate()}catch(e){}o.w=null;o.p=null;o.cur=null;o.h=null;o.hset=0;o.seq++;window.__kills=(window.__kills||0)+1};
+for(const o of eng){o._busy=0;o._lu=0;const g=o.go,i0=o.init;
+ o.init=function(){o._lu=Date.now();return i0.apply(this,arguments)};
+ o.go=async function(...a){o._busy++;o._lu=Date.now();clearTimeout(o._it);let to;
+  try{
+   if(MOB&&!o.w){let n=eng.filter(x=>x.w).length;const idle=eng.filter(x=>x!==o&&x.w&&!x._busy&&!x.cur).sort((p,q)=>p._lu-q._lu);while(n>=MAXLIVE&&idle.length){kill(idle.shift(),true);n--}}
+   if(MOB&&o!==Bot){try{await o.init()}catch(e){}if(o.w&&!o.w.__hs){o.w.__hs=1;o.w.postMessage('setoption name Hash value 8')}}
+   const wd=new Promise(r=>{to=setTimeout(()=>r('__timeout'),WD())});
+   const r=await Promise.race([g.apply(this,a),wd]);
+   if(r==='__timeout'){kill(o,true);return null}
+   return r
+  }finally{clearTimeout(to);o._busy--;o._lu=Date.now();clearTimeout(o._it);o._it=setTimeout(()=>{if(!o._busy&&!o.cur)kill(o,true)},IDLE(o))}}}
+const killAll=f=>eng.forEach(o=>kill(o,f));let hT=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(hT);hT=setTimeout(()=>killAll(true),MOB?4000:30000)}else clearTimeout(hT)});
+addEventListener('pagehide',()=>killAll(true));
+setInterval(()=>{try{const pm=performance.memory;if(pm&&pm.usedJSHeapSize/pm.jsHeapSizeLimit>.7){if(typeof EC!=='undefined')EC.clear();killAll(false)}
+ if(MOB&&typeof EC!=='undefined')while(EC.size>150)EC.delete(EC.keys().next().value)}catch(e){}},15000);
+addEventListener('error',e=>{console.warn('erro capturado:',e.message)});
+addEventListener('unhandledrejection',e=>{e.preventDefault();console.warn('promessa rejeitada:',e.reason)});
+window.mobileGuard={kill,killAll,eng};
+})();
+</script>
 </body>
 </html>
