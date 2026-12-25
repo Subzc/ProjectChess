@@ -13291,13 +13291,20 @@ body[data-anim=off] .pc.scSpawn,body[data-anim=off] .pc.scTpIn,body[data-anim=of
         cd: {},
         ic: []
       });
-      for (const c in x.pk)
-        if (x.pk[c].includes('u_02'))
-          for (const q of c === 'w' ? [56, 59, 63] : [0, 3, 7]) x.fo.push({
+      for (const c in x.pk) {
+        const P_ = x.pk[c],
+          Wc = c === 'w',
+          pr = (l, left) => l.forEach(q => x.fo.push({
             sq: q,
             c,
-            left: 2
-          });
+            left
+          }));
+        if (P_.includes('u_02')) pr(Wc ? [56, 59, 63] : [0, 3, 7], 2);
+        if (P_.includes('u_31')) pr(Wc ? [50, 51, 52, 53] : [10, 11, 12, 13], 3);
+        if (P_.includes('u_32')) pr(Wc ? [57, 62] : [1, 6], 3);
+        if (P_.includes('u_33')) pr(Wc ? [58, 61] : [2, 5], 3);
+        if (P_.includes('u_34')) pr(Wc ? [48, 49, 50, 51, 52, 53, 54, 55] : [8, 9, 10, 11, 12, 13, 14, 15], 2)
+      }
       return x
     },
     especial,
@@ -15786,9 +15793,105 @@ document.addEventListener('pointerdown', e => {
       if (l[4] && o[2]) lk(o[2], l[4], 1)
     })
   });
+  /* ===== EXPANSÃO DA ÁRVORE: +236 habilidades (36 por peça = 216, e 20 universais). Total: 364 ===== */
+  /* cada peça ganha 4 ramos novos de 9 habilidades, nos anéis 5 a 8 (2, 2, 2 e 3 nós por anel); formato igual ao de DATA */
+  const DATA2 = {
+    p: [
+      ['Ninhada Dupla=N 2 5', 'Broto Veloz=N 1 3', 'Berçário Real=N 3 9', 'Colmeia Protegida=F 1 6', 'Casulo=O fwd 0 4', 'Esporo Explosivo=L fwd3 2 1 1 6', 'Praga de Peões=N 4 12', 'Matriarca=F 2 8 4', 'Nuvem de Esporos=A 1 3 7'],
+      ['Garra Dupla=C 2', 'Mordida Lateral=J flank 1 3', 'Golpe Traseiro=J rear3 1 3', 'Pico de Lança=H fwd2 1 3', 'Chacina=C 4', 'Franco-Atirador=I dfwd 2 5', 'Ricochete Duplo=J diag2 1 4', 'Lança Perfurante=B fwd 2 6', 'Massacre=A 2 4 9'],
+      ['Passo Lateral=J side2 0 2', 'Salto do Coelho=J hop 0 3', 'Corrida de Assalto=H fwd2 2 2', 'Recuo Tático=J back1 0 2', 'Pulo Acrobático=J camel 0 4', 'Cavalaria de Peões=L hop 2 1 1 5', 'Voo Rasante=J long 0 5', 'Pontes de Peões=M 2 4', 'Passo de Girafa=J giraffe 0 6'],
+      ['Casca Dura=F 0 5', 'Fênix de Peões=R 3', 'Espinhos=K 2', 'Muro de Peões=F 1 4', 'Retaguarda=O back 0 3', 'Aliciamento=V p 6', 'Legião Imortal=R 4', 'Fortaleza de Peões=F 2 6 6', 'Paralisia de Combate=Z 1 3 5']
+    ],
+    n: [
+      ['Fenda Dimensional=T 0 3', 'Passo Sombrio=O knight 0 3', 'Colapso Espacial=L ring2 0 1 2 6', 'Troca Dimensional=S 4', 'Salto Cósmico=J giraffe 2 4', 'Anomalia=P 2 1 5', 'Buraco de Minhoca=T 2 9', 'Singularidade=P 3 -1 8', 'Colapso Total=A 2 5 10'],
+      ['Pulo de Gafanhoto=J camel 2 3', 'Salto Lateral=J side2 0 2', 'Passo da Zebra=J long 0 3', 'Rodopio=J ring2 2 4', 'Recuo Ágil=J rear3 2 3', 'Salto do Falcão=J orth3 2 4', 'Meteoro=L ring3 2 1 3 7', 'Tropel de Guerra=M 3 5', 'Cometa=J diag3 2 5'],
+      ['Pisada Forte=A 1 1 3', 'Coice Certeiro=I orth 1 4', 'Galope Mortal=L knight 1 1 1 5', 'Pisoteio=A 2 3 6', 'Lança de Cavaleiro=I knight 2 5', 'Atropelo Cavaleiro=D 3 4 d', 'Massacre Montado=B knight 3 7', 'Relincho Aterrador=Z 2 4 6', 'Cavalgada Final=X knight 999'],
+      ['Pele de Pedra=F 0 4', 'Armadilha Troiana=K 1', 'Ressurgimento=R 3', 'Escudo Cerrado=F 1 5', 'Passo Fantasmal=O orth 0 3', 'Salto Etéreo=O ring2 0 5', 'Armadura Mágica=F 2 7 3', 'Vingança do Cavaleiro=K 2', 'Corcel Imortal=R 4']
+    ],
+    b: [
+      ['Laser Quádruplo=B diag 4 3', 'Feixe Rápido=B diag 1 2', 'Lança de Luz=I diag 2 4', 'Prisma=L diag2 2 1 2 5', 'Laser Ortogonal=B orth 2 4', 'Cruz de Luz=B all 2 6', 'Feixe de Sol=B diag 6 7', 'Eclipse=Z d 6 7', 'Nova Estelar=A 3 6 9'],
+      ['Raio Gélido=Z d 2 4', 'Pulso Arcano=A 1 2 4', 'Chuva de Meteoros=A 2 3 6', 'Raio Trovejante=I all 2 5', 'Raio em Cadeia=B knight 3 7', 'Onda Arcana=P 3 1 7', 'Inferno Arcano=A 3 9 999', 'Corte Diagonal=D 3 5 d', 'Supernova=A 4 12 999'],
+      ['Véu Protetor=F 1 5', 'Selo Arcano=Z 1 2 4', 'Escudo Prismático=F 0 3', 'Domo de Luz=F 2 8 4', 'Cristal Estilhaçado=K 1', 'Distorção=P 2 -1 5', 'Prisão de Luz=Z 2 5 7', 'Reflexo Arcano=K 2', 'Santuário=F 3 10 6'],
+      ['Visão Lateral=J flank 1 3', 'Passo de Luz=O diag2 0 3', 'Tiro Triplo=E 3 5', 'Olho de Águia=J giraffe 1 4', 'Troca de Posição=S 3', 'Teleporte Sagrado=T 0 5', 'Ascensão=R 2', 'Pontaria Perfeita=E 4 9', 'Olho de Deus=I diag 4 8']
+    ],
+    r: [
+      ['Tiro de Canhão=B orth 1 2', 'Metralhadora=B orth 3 4', 'Morteiro=A 2 2 4', 'Artilharia Pesada=I orth 2 5', 'Bateria Dupla=B all 2 6', 'Fogo de Cobertura=Z 2 3 5', 'Bombardeio Total=A 3 6 9', 'Canhão Giratório=B all 4 8', 'Artilharia Nuclear=A 4 10 999'],
+      ['Torre de Vigia=F 1 4', 'Reforço=F 0 3', 'Parede de Aço=F 2 6 3', 'Contra-Muralha=K 1', 'Bastião=O orth2 0 4', 'Cidadela=F 3 9 5', 'Fortaleza Eterna=R 3', 'Armadilha Blindada=K 2', 'Muralha Intransponível=F 4 12 8'],
+      ['Passo Diagonal Duplo=J diag2 2 3', 'Salto do Elefante=J knight 2 3', 'Trote de Torre=J long 2 4', 'Torre Voadora=J camel 0 3', 'Rolo Compressor=D 4 5', 'Carga Pesada=L diag2 2 1 2 5', 'Trem Blindado=D 5 8', 'Ponte Móvel=M 3 5', 'Marcha Dupla=G 7'],
+      ['Zona de Tiro=A 1 2 4', 'Barreira de Fogo=Z 1 2 4', 'Cerco=Z 2 4 6', 'Interdição=P 2 1 5', 'Controle de Território=P 3 -1 8', 'Tocaia=I orth 3 6', 'Domínio Absoluto=A 3 9 999', 'Lei Marcial=Z 4 10 8', 'Estilhaços=E 4 9']
+    ],
+    q: [
+      ['Chama Real=A 1 2 3', 'Raio Real=B all 2 4', 'Pilar de Fogo=I orth 3 5', 'Estrela Cadente=L ring2 2 2 3 6', 'Tormenta Real=A 3 5 7', 'Julgamento=I all 4 7', 'Cataclismo=A 4 8 10', 'Colapso Estelar=D 4 9 a', 'Aniquilação Real=A 5 16 999'],
+      ['Passo Rainha=O knight 2 3', 'Deslize Real=O ring2 0 4', 'Salto Régio=J long 2 3', 'Teleporte Curto=T 0 3', 'Teleporte Agressivo=T 1 5', 'Passo Quântico=L ring3 0 1 2 6', 'Presença Quântica=T 2 7', 'Rastro de Luz=S 3', 'Salto Final=J all5 2 4'],
+      ['Ordem Direta=M 2 3', 'Sedução=V p 5', 'Chamado às Armas=N 2 6', 'Hipnose=Z 1 2 5', 'Persuasão=V a 12', 'Banimento=P 3 2 7', 'Tirania=Z 3 6 8', 'Convocação Imperial=N 4 10', 'Soberana=M 4 7'],
+      ['Manto Real=F 1 4', 'Pele de Diamante=F 0 3', 'Espelho Cortante=K 2', 'Terceira Vida=R 3', 'Escudo de Corte=F 2 6 3', 'Passo Sombra=O all5 0 4', 'Aura Protetora=F 3 9 5', 'Coroa Eterna=R 4', 'Ressurreição Real=K 3']
+    ],
+    k: [
+      ['Ordem de Avanço=M 2 4', 'Grito de Guerra=M 1 2', 'Convocação=N 2 7', 'Edito Real=Z 2 3 6', 'Mobilização Total=M 3 6', 'Estandarte=F 2 6 4', 'Levante do Reino=N 4 11', 'Proclamação=P 3 1 8', 'Ordem Suprema=M 5 9'],
+      ['Guarda Pessoal=F 1 5 2', 'Cota de Malha=K 2', 'Escudeiros=F 2 7 3', 'Refúgio Seguro=J orth2 0 3', 'Muralha Viva=F 3 9 5', 'Contra-Golpe=K 3', 'Tratado de Paz=Z 3 8 9', 'Bastião Real=F 4 7 6', 'Juramento de Sangue=K 4'],
+      ['Passo Lateral Real=J side2 0 2', 'Escapada=J ring2 0 4', 'Carga Real=H fwd2 2 3', 'Passo Diagonal Real=J diag2 0 2', 'Salto da Coroa=J long 0 4', 'Cavalgada Real=J camel 2 5', 'Teleporte Imperial=T 1 7', 'Troca de Guarda=S 4', 'Rei Fantasma=J giraffe 0 6'],
+      ['Espada Real=A 1 1 3', 'Cetro de Ferro=Z 1 2 4', 'Pulso Real=A 1 2 5', 'Majestade=P 2 1 5', 'Dedo Acusador=I orth 1 4', 'Ordem de Execução=A 2 3 7', 'Ira do Rei=A 3 6 9', 'Tirania Absoluta=P 4 -1 9', 'Fim da Dinastia=X diag 999']
+    ]
+  };
+  /* universais: 5 novas por ramo, em fila (o efeito de cada uma está em recargas, XP, pontos ou início de partida) */
+  const UNI2 = [
+    ['Impulso Cinético=U', 'Foco Destrutivo=U', 'Ritmo de Abertura=U', 'Intervalo Tático=U', 'Fase Final=U'],
+    ['Estudioso=U', 'Prêmio de Vitória=U', 'Consolo do Aprendiz=U', 'Empate Digno=U', 'Maratonista=U'],
+    ['Desafiante=U', 'Relâmpago=U', 'Contra-Ataque=U', 'Poupança de Mestre=U', 'Mentor=U'],
+    ['Peões Blindados=U', 'Cavalaria Blindada=U', 'Bispos Abençoados=U', 'Falange=U', 'Ouro do Campeão=U']
+  ];
+  const LANES = [2, 2, 2, 3],
+    COST2 = [4, 4, 5, 6],
+    COSTU = [2, 3, 3, 4, 5];
+  ['p', 'n', 'b', 'r', 'q', 'k'].forEach(k => DATA2[k].forEach((lista, b) => {
+    const base = Object.values(NODE).find(n => n.k === k && n.bi === b && n.di === 4).id;
+    let ant = [base],
+      i = 0;
+    LANES.forEach((lc, r) => {
+      const ids = [];
+      for (let l = 0; l < lc; l++) {
+        const [nome, fx] = lista[i++].split('='),
+          id = `${k}_${b}${5+r}${'abc'[l]}`;
+        add(id, nome, fx, COST2[r], 0, 0, k);
+        Object.assign(NODE[id], {
+          bi: b,
+          di: 5 + r,
+          lane: l,
+          lc,
+          nw: 1
+        });
+        ids.push(id)
+      }
+      ids.forEach((id, l) => {
+        if (r === 0) lk(base, id, 0);
+        else if (r === 3 && l === 1) {
+          lk(ant[0], id, 1);
+          lk(ant[1], id, 1)
+        } else lk(ant[r === 3 && l === 2 ? 1 : l], id, 0)
+      });
+      ant = ids
+    })
+  }));
+  UNI2.forEach((lista, b) => {
+    const ex = Object.values(NODE).filter(n => n.k === 'u' && n.bi === b),
+      ini = ex.length;
+    let ant = ex.find(n => n.di === ini - 1).id;
+    lista.forEach((it, j) => {
+      const [nome, fx] = it.split('='),
+        id = `u_${b}${ini+j}`;
+      add(id, nome, fx, COSTU[j], 0, 0, 'u');
+      Object.assign(NODE[id], {
+        bi: b,
+        di: ini + j,
+        nw: 1
+      });
+      lk(ant, id, 0);
+      ant = id
+    })
+  });
   /* ===== TEIA CIRCULAR: posições, anéis e ligações híbridas (a lógica de desbloqueio segue a mesma) ===== */
-  const SZ = 2800,
-    C0 = 1400,
+  const SZ = 4700,
+    C0 = 2350,
     COL = {
       p: '#ff8a5b',
       n: '#4ec3ff',
@@ -15836,9 +15939,10 @@ document.addEventListener('pointerdown', e => {
     Object.values(NODE).forEach(n => {
       const i = idx[n.k + n.bi],
         a = ang(i),
-        r = RR(n.di) + (i % 2 ? 34 : -34);
-      n.x = C0 + r * Math.cos(a);
-      n.y = C0 + r * Math.sin(a);
+        r = RR(n.di) + (i % 2 ? 34 : -34) + (n.lc ? (n.lane % 2 ? 30 : -30) : 0),
+        aa = a + (n.lc ? (n.lane - (n.lc - 1) / 2) * (n.lc === 3 ? .075 : .055) : 0);
+      n.x = C0 + r * Math.cos(aa);
+      n.y = C0 + r * Math.sin(aa);
       n.a = a
     });
     ['p', 'n', 'b', 'r', 'q', 'k'].forEach(k => {
@@ -15850,7 +15954,7 @@ document.addEventListener('pointerdown', e => {
     HUB.u.x = HUB.u.y = C0;
     const by = {};
     Object.values(NODE).forEach(n => {
-      (by[n.k + n.bi] = by[n.k + n.bi] || [])[n.di] = n.id
+      if (!n.nw) (by[n.k + n.bi] = by[n.k + n.bi] || [])[n.di] = n.id
     });
     for (let i = 0; i < N; i++) {
       const A = SEQ[i],
@@ -15881,7 +15985,7 @@ document.addEventListener('pointerdown', e => {
       need: 100 + 25 * (l - 1)
     }
   };
-  const points = () => lvlInfo().l * 2 - 1 - D_.own.reduce((a, id) => a + (NODE[id] ? NODE[id].c : 0), 0);
+  const points = () => lvlInfo().l * 2 - 1 + (D_.own.includes('u_25') ? Math.floor(lvlInfo().l / 3) : 0) - D_.own.reduce((a, id) => a + (NODE[id] ? NODE[id].c : 0), 0);
   const DG = [
       [1, 1],
       [1, -1],
@@ -15982,12 +16086,94 @@ document.addEventListener('pointerdown', e => {
     adj2: ALL.map(([a, b]) => [a * 2, b * 2]),
     all: ALL
   };
+  const ring = d => {
+    const l = [];
+    for (let a = -d; a <= d; a++)
+      for (let b = -d; b <= d; b++)
+        if (Math.max(Math.abs(a), Math.abs(b)) === d) l.push([a, b]);
+    return l
+  };
+  Object.assign(SET, {
+    fwd2: [
+      [2, 0]
+    ],
+    dfwd2: [
+      [2, 2],
+      [2, -2]
+    ],
+    hop: [
+      [2, 1],
+      [2, -1]
+    ],
+    wide: [
+      [1, 2],
+      [1, -2]
+    ],
+    side2: [
+      [0, 2],
+      [0, -2]
+    ],
+    back1: [
+      [-1, 0]
+    ],
+    fwd3: [
+      [1, 0],
+      [1, 1],
+      [1, -1]
+    ],
+    rear3: [
+      [-1, 0],
+      [-1, 1],
+      [-1, -1]
+    ],
+    diag2: [
+      [2, 2],
+      [2, -2],
+      [-2, 2],
+      [-2, -2]
+    ],
+    diag3: [
+      [3, 3],
+      [3, -3],
+      [-3, 3],
+      [-3, -3]
+    ],
+    orth3: [
+      [3, 0],
+      [-3, 0],
+      [0, 3],
+      [0, -3]
+    ],
+    giraffe: [
+      [4, 1],
+      [4, -1],
+      [1, 4],
+      [1, -4],
+      [-4, 1],
+      [-4, -1],
+      [-1, 4],
+      [-1, -4]
+    ],
+    flank: [
+      [0, 1],
+      [0, -1],
+      [0, 2],
+      [0, -2]
+    ],
+    ring2: ring(2),
+    ring3: ring(3)
+  });
   const cdOf = (id, own) => {
     const f = (NODE[id].fx || '').split(' '),
       n = f[0] === 'J' || f[0] === 'H' ? f[3] : f[0] === 'B' || f[0] === 'A' ? f[3] : f[0] === 'C' ? 0 : f[f.length - 1];
     if ('RKYQU'.includes(f[0])) return 0;
     const cd = ['N', 'M', 'V', 'P', 'Z', 'E', 'W'].includes(f[0]) ? +f[f.length - 1] : ['G', 'X', 'S'].includes(f[0]) ? +f[f.length - 1] : f[0] === 'T' || f[0] === 'D' || f[0] === 'F' ? +f[2] : +n || 0;
-    return cd && cd < 999 && own ? Math.max(1, cd - own.filter(i => ['u_00', 'u_11', 'u_01'].includes(i)).length) : cd
+    if (!(cd && cd < 999 && own)) return cd;
+    let red = own.filter(i => ['u_00', 'u_11', 'u_01'].includes(i)).length;
+    if (own.includes('u_03') && 'JHTGSDMOL'.includes(f[0])) red++;
+    if (own.includes('u_04') && 'BXAEPZI'.includes(f[0])) red++;
+    if (own.includes('u_06') && cd >= 6) red += 2;
+    return Math.max(1, cd - red)
   };
   E.gen = (s, out, au) => {
     const x = s.x,
@@ -15996,6 +16182,24 @@ document.addEventListener('pointerdown', e => {
       own = x.pk[c],
       W = c === 'w',
       F = W ? -1 : 1;
+    const atras = own.includes('u_24') && (() => {
+        const V_ = {
+          p: 1,
+          n: 3,
+          b: 3,
+          r: 5,
+          q: 9
+        };
+        let eu = 0,
+          el = 0;
+        for (let q = 0; q < 64; q++)
+          if (b[q]) {
+            const v = V_[b[q].toLowerCase()] || 0;
+            if (E.cor(b[q]) === c) eu += v;
+            else el += v
+          } return eu < el
+      })(),
+      bonus = cd => cd >= 999 ? 0 : (own.includes('u_21') && x.t[c] > 15 ? 1 : 0) + (own.includes('u_05') && x.t[c] <= 10 ? 1 : 0) + (own.includes('u_07') && x.t[c] > 25 ? 1 : 0) + (atras ? 1 : 0);
     const foe = q => q >= 0 && b[q] && E.cor(b[q]) !== c && b[q].toLowerCase() !== 'k' && !E.prot(x, q),
       empty = q => q >= 0 && !b[q],
       mine = q => q >= 0 && b[q] && E.cor(b[q]) === c;
@@ -16007,7 +16211,7 @@ document.addEventListener('pointerdown', e => {
         if (!N || !N.fx || id[0] !== t) continue;
         const cd = cdOf(id, own),
           u = x.cd[c + id];
-        if (cd && u !== undefined && x.t[c] + 1 - u < cd - (own.includes('u_21') && x.t[c] > 15 && cd < 999 ? 1 : 0) && !(cd >= 999 && own.includes('u_30') && (x.cd[c + id + '#'] || 0) < 2)) continue;
+        if (cd && u !== undefined && x.t[c] + 1 - u < Math.max(1, cd - bonus(cd)) && !(cd >= 999 && own.includes('u_30') && (x.cd[c + id + '#'] || 0) < 2)) continue;
         const [kind, a, m] = N.fx.split(' ');
         if (au ? f !== au.f || id !== au.id : 'NPZEXAF'.includes(kind)) continue;
         const add = (to, k, fo) => out.push({
@@ -16109,7 +16313,31 @@ document.addEventListener('pointerdown', e => {
             if (t === 'p' && empty(q) && (q < 8 || q > 55)) continue;
             go(q, +m)
           }
-        else if (kind === 'C') {
+        else if (kind === 'L' || kind === 'O') {
+          /* L: salta e explode em volta do destino. O: salta e fica protegida por 2 turnos. */
+          const T_ = N.fx.split(' '),
+            cp = +T_[2];
+          for (const [df, ds] of SET[T_[1]]) {
+            const q = at(f, F * df, ds);
+            if (q < 0 || (t === 'p' && (q < 8 || q > 55))) continue;
+            const em = empty(q),
+              fm = foe(q);
+            if (!(em && cp !== 1) && !(fm && cp !== 0)) continue;
+            const kk = fm ? [q] : [];
+            if (kind === 'O') {
+              add(q, kk, t === 'k' ? undefined : [f]);
+              continue
+            }
+            const bl = [];
+            for (let z = 0; z < 64; z++)
+              if (z !== q && foe(z) && Math.max(Math.abs((z >> 3) - (q >> 3)), Math.abs((z & 7) - (q & 7))) <= +T_[3]) bl.push(z);
+            add(q, kk.concat(bl.slice(0, +T_[4])))
+          }
+        } else if (kind === 'I') {
+          /* I: atirador, o primeiro inimigo de cada linha da mira (até n linhas) */
+          const k = [...new Set(SET[a].map(([p, d]) => line(p * F, d)[0]).filter(q => q !== undefined))].slice(0, +m);
+          if (k.length) add(f, k)
+        } else if (kind === 'C') {
           const max = +a,
             w = (from, k) => {
               for (const d of [-1, 1]) {
@@ -16162,11 +16390,11 @@ document.addEventListener('pointerdown', e => {
             if (q !== f) go(q, +a)
         } else if (kind === 'B')
           for (const [p, d] of SET[a]) {
-            const k = line(p, d);
+            const k = line(p * F, d);
             if (k.length) add(f, k.slice(0, +m))
           }
         else if (kind === 'X') {
-          const k = [...new Set(SET[a].flatMap(([p, d]) => line(p, d)))];
+          const k = [...new Set(SET[a].flatMap(([p, d]) => line(p * F, d)))];
           if (k.length) add(f, k)
         } else if (kind === 'A') {
           const k = near(+a).filter(foe).slice(0, +m);
@@ -16187,7 +16415,7 @@ document.addEventListener('pointerdown', e => {
               u: 'K' + id + E.sq(f) + E.sq(q)
             })
         } else if (kind === 'D')
-          for (const [p, d] of OR) {
+          for (const [p, d] of (N.fx.split(' ')[3] === 'd' ? DG : N.fx.split(' ')[3] === 'a' ? ALL : OR)) {
             const k = [];
             let end = -1;
             for (let q = at(f, p, d); q >= 0; q = at(q, p, d)) {
@@ -16212,13 +16440,13 @@ document.addEventListener('pointerdown', e => {
       t ^= t + Math.imul(t ^ t >>> 7, 61 | t);
       return ((t ^ t >>> 14) >>> 0) / 4294967296
     };
-    const fundo = elo < 600 ? 0 : elo < 900 ? 1 : elo < 1200 ? 2 : elo < 1600 ? 3 : 4;
+    const fundo = elo < 600 ? 0 : elo < 900 ? 1 : elo < 1200 ? 2 : elo < 1600 ? 3 : elo < 2000 ? 4 : elo < 2200 ? 5 : elo < 2400 ? 6 : elo < 2600 ? 7 : 8;
     let pts = 4 + Math.floor(Math.max(0, elo - 400) / 60);
     const own = [];
     const ok = (i, v) => own.includes(i) || !NODE[i].fx && !v.includes(i) && livre(NODE[i], [...v, i]),
       livre = (n, v) => (!n.any || n.any.some(i => ok(i, v))) && (!n.all || n.all.every(i => ok(i, v)));
     for (;;) {
-      const l = Object.values(NODE).filter(n => n.fx && !own.includes(n.id) && n.di <= fundo && n.c <= pts && (n.k !== 'u' || elo >= 700) && livre(n, []));
+      const l = Object.values(NODE).filter(n => n.fx && !own.includes(n.id) && n.di <= fundo && n.c <= pts && (n.k !== 'u' || (elo >= 700 && !['u_12', 'u_13', 'u_14', 'u_15', 'u_16', 'u_22', 'u_23', 'u_25', 'u_26', 'u_35'].includes(n.id))) && livre(n, []));
       if (!l.length) break;
       /* espalha entre as peças: quem ainda tem poucas habilidades é escolhida primeiro */
       const qt = k => own.filter(i => NODE[i].k === k).length,
@@ -16294,13 +16522,29 @@ document.addEventListener('pointerdown', e => {
     u_30: 'U'
   }).forEach(([i, f]) => NODE[i].fx = f);
   /* ===== XP ===== */
+  const xpGanho = (k, w) => {
+    const v = k === 'win' ? (w !== vs.color ? 'v' : 'd') : 'e',
+      h = i => D_.own.includes(i),
+      N_ = hist.length;
+    const m = 1 + (h('u_20') ? .25 : 0) + (h('u_10') ? .25 : 0) + (h('u_12') ? .1 : 0) + (h('u_26') ? .15 : 0) + (h('u_16') && N_ >= 60 ? .25 : 0);
+    let f = 0;
+    if (v === 'v') {
+      if (h('u_13')) f += 20;
+      if (h('u_22') && vs.elo >= 1000) f += 30;
+      if (h('u_23') && N_ <= 50) f += 30;
+      if (h('u_35') && vs.elo >= 1600) f += 50
+    }
+    if (v === 'd' && h('u_14')) f += 15;
+    if (v === 'e' && h('u_15')) f += 25;
+    return Math.round((v === 'v' ? 100 : v === 'd' ? 25 : 50) * m) + f
+  };
   let pago = -1;
   const fim = finish;
   finish = function(t, k, w) {
     fim(t, k, w);
     if (!S || !S.x || !vs || vs.online || rv || hist.length < 4 || pago === gid) return;
     pago = gid;
-    const g = Math.round((k === 'win' ? (w !== vs.color ? 100 : 25) : 50) * (1 + (D_.own.includes('u_20') ? .25 : 0) + (D_.own.includes('u_10') ? .25 : 0))),
+    const g = xpGanho(k, w),
       a = lvlInfo().l;
     D_.xp += g;
     D_.log = [{
@@ -16458,13 +16702,23 @@ document.addEventListener('pointerdown', e => {
     if (k_ === 'Y') return `Passiva: cada lance de peão faz nascer mais ${a_}.`;
     if (k_ === 'N') return `Cria até ${a_} peões em volta (máximo de 16).`;
     if (k_ === 'R') return `Passiva: quando esta peça é capturada, volta à fileira inicial, ${a_} vez(es).`;
-    if (k_ === 'K') return n.k === 'k' ? 'Passiva: quem capturar um aliado vizinho ao rei é destruído, 1 vez.' : 'Passiva: quem capturar a rainha é destruído, 1 vez.';
+    if (k_ === 'K') {
+      const v_ = +a_ || 1,
+        PK = {
+          p: 'um peão',
+          n: 'um cavalo',
+          b: 'um bispo',
+          r: 'uma torre',
+          q: 'a rainha'
+        };
+      return n.k === 'k' ? `Passiva: quem capturar um aliado vizinho ao rei é destruído, ${v_} vez(es).` : `Passiva: quem capturar ${PK[n.k]} é destruído, ${v_} vez(es).`
+    }
     if (k_ === 'Q') return 'Passiva: a Última Resistência pode ser usada uma segunda vez.';
     if (k_ === 'W') return 'O peão explode: destrói os inimigos em volta e morre junto.';
     if (k_ === 'M') return `Ordena a um aliado andar até ${a_} casa(s).`;
     if (k_ === 'V') return a_ === 'p' ? 'Rouba um peão inimigo próximo.' : 'Converte uma peça inimiga vizinha.';
-    if (k_ === 'P') return f_[2] === '1' ? 'Empurra os inimigos próximos.' : 'Puxa os inimigos um passo para perto.';
-    if (k_ === 'Z') return `Imobiliza até ${f_[2]} inimigos no próximo turno deles.`;
+    if (k_ === 'P') return `${+f_[2] > 0 ? 'Empurra' : 'Puxa'} os inimigos num raio de ${a_} em ${Math.abs(+f_[2])} casa(s)${+f_[2] > 0 ? ' para longe' : ' para perto'}.`;
+    if (k_ === 'Z') return `Imobiliza até ${f_[2]} inimigos ${a_ === 'd' ? 'nas diagonais' : 'num raio de ' + a_} no próximo turno deles.`;
     if (k_ === 'E') return `Dispara em até ${a_} diagonais, um inimigo em cada.`;
     if (n.id === 'k_10') return 'Protege um aliado vizinho por 2 turnos.';
     const uni = {
@@ -16472,7 +16726,27 @@ document.addEventListener('pointerdown', e => {
       u_02: 'Começa com rainha e torres protegidas.',
       u_10: '+25% de XP no Super Chess.',
       u_21: 'Depois de 15 turnos, recargas −1.',
-      u_30: 'Habilidades de uso único podem ser usadas 2 vezes.'
+      u_30: 'Habilidades de uso único podem ser usadas 2 vezes.',
+      u_03: 'Habilidades de movimento (saltos, teletransportes, trocas) têm recarga −1.',
+      u_04: 'Habilidades de ataque e controle (raios, explosões, empurrões) têm recarga −1.',
+      u_05: 'Nos seus 10 primeiros turnos, todas as recargas −1.',
+      u_06: 'Habilidades com recarga 6 ou mais ficam 2 turnos mais rápidas.',
+      u_07: 'Depois de 25 turnos, todas as recargas −1 (soma com o bônus dos 15 turnos).',
+      u_12: '+10% de XP no Super Chess.',
+      u_13: '+20 XP extra ao vencer.',
+      u_14: '+15 XP extra ao perder.',
+      u_15: '+25 XP extra ao empatar.',
+      u_16: '+25% de XP em partidas longas (60 jogadas ou mais, somando os dois lados).',
+      u_22: '+30 XP ao vencer adversários com Elo 1000 ou mais.',
+      u_23: '+30 XP ao vencer em até 50 jogadas (somando os dois lados).',
+      u_24: 'Enquanto você estiver atrás no material, todas as recargas −1.',
+      u_25: '+1 ponto de habilidade a cada 3 níveis.',
+      u_26: '+15% de XP no Super Chess.',
+      u_31: 'Começa a partida com os 4 peões centrais protegidos.',
+      u_32: 'Começa a partida com os dois cavalos protegidos.',
+      u_33: 'Começa a partida com os dois bispos protegidos.',
+      u_34: 'Começa a partida com os 8 peões protegidos.',
+      u_35: '+50 XP ao vencer adversários com Elo 1600 ou mais.'
     };
     if (uni[n.id]) return uni[n.id];
     const [k, a, m] = n.fx.split(' '), A = {
@@ -16491,7 +16765,22 @@ document.addEventListener('pointerdown', e => {
       orth2: '2 casas em linha',
       all5: 'exatamente 4 casas',
       adj2: '2 casas em volta',
-      all: 'em todas as direções'
+      all: 'em todas as direções',
+      fwd2: '2 casas à frente',
+      dfwd2: '2 casas na diagonal para a frente',
+      hop: 'em L para a frente',
+      wide: 'em L largo para a frente',
+      side2: '2 casas para os lados',
+      back1: '1 casa para trás',
+      fwd3: 'para a frente e nas diagonais da frente',
+      rear3: 'para trás e nas diagonais de trás',
+      diag2: '2 casas na diagonal',
+      diag3: '3 casas na diagonal',
+      orth3: '3 casas em linha reta',
+      giraffe: 'em salto 4×1',
+      flank: '1 ou 2 casas para os lados',
+      ring2: 'a exatamente 2 casas de distância',
+      ring3: 'a exatamente 3 casas de distância'
     }, cap = ['sem capturar', 'só capturando', 'andando ou capturando'];
     return {
       J: `Move ${A[a]}, ${cap[m]}.`,
@@ -16502,9 +16791,12 @@ document.addEventListener('pointerdown', e => {
       B: `Raio ${A[a]}: destrói até ${m} inimigos numa direção.`,
       X: `Destrói todos os inimigos ${A[a]}, de uma vez.`,
       A: `Destrói até ${m} inimigos num raio de ${a}.`,
-      F: +a ? `Protege aliados num raio de ${a} por 2 turnos.` : 'Protege a própria peça por 2 turnos (no rei, não tem efeito).',
+      F: +a ? `Protege ${f_[3] ? 'até ' + f_[3] + ' ' : ''}aliados num raio de ${a} por 2 turnos.` : 'Protege a própria peça por 2 turnos (no rei, não tem efeito).',
+      L: `Move ${A[a]} (${cap[f_[2]]}) e destrói até ${f_[4]} inimigos num raio de ${f_[3]} do destino.`,
+      O: `Move ${A[a]}, ${cap[f_[2]]}, e protege a peça por 2 turnos (no rei, não tem efeito).`,
+      I: `Mira ${A[a]}: destrói o primeiro inimigo de até ${f_[2]} linhas, de uma vez.`,
       S: 'Troca de lugar com uma peça aliada.',
-      D: `Atropela de 2 a ${a} inimigos em linha.`,
+      D: `Atropela de 2 a ${a} inimigos ${f_[3] === 'd' ? 'em diagonal' : f_[3] === 'a' ? 'em qualquer direção' : 'em linha'}.`,
       U: n.id === 'u_20' ? '+25% de XP no Super Chess.' : 'Todas as recargas −1 turno (mínimo 1).'
     } [k]
   };
@@ -16521,13 +16813,13 @@ document.addEventListener('pointerdown', e => {
       lay.style.setProperty('--iz', Math.min(3.2, Math.max(1, .9 / V.z)).toFixed(2))
     };
     if (!V.z) {
-      V.z = Math.max(.08, Math.min(box.clientWidth, box.clientHeight) / 2750);
-      V.x = box.clientWidth / 2 - 1400 * V.z;
-      V.y = box.clientHeight / 2 - 1400 * V.z
+      V.z = Math.max(.05, Math.min(box.clientWidth, box.clientHeight) / (SZ - 100));
+      V.x = box.clientWidth / 2 - C0 * V.z;
+      V.y = box.clientHeight / 2 - C0 * V.z
     }
     put();
     const zoom = (f, cx, cy) => {
-      const z = Math.min(2.4, Math.max(.08, V.z * f));
+      const z = Math.min(2.4, Math.max(.05, V.z * f));
       V.x = cx - (cx - V.x) * z / V.z;
       V.y = cy - (cy - V.y) * z / V.z;
       V.z = z;
@@ -16588,10 +16880,10 @@ document.addEventListener('pointerdown', e => {
     let g = '',
       rg = '',
       ed = '';
-    [0, 1, 2, 3, 4].forEach(d => g += `<circle class="g" cx="${C0}" cy="${C0}" r="${RR(d)}"/>`);
+    [0, 1, 2, 3, 4, 5, 6, 7, 8].forEach(d => g += `<circle class="g" cx="${C0}" cy="${C0}" r="${RR(d)}"/>`);
     SEQ.forEach((_, i) => {
       const a = (-90 + i * 360 / SEQ.length) * Math.PI / 180;
-      g += `<line class="g" x1="${C0}" y1="${C0}" x2="${C0+1150*Math.cos(a)|0}" y2="${C0+1150*Math.sin(a)|0}"/>`
+      g += `<line class="g" x1="${C0}" y1="${C0}" x2="${C0+2050*Math.cos(a)|0}" y2="${C0+2050*Math.sin(a)|0}"/>`
     });
     const ln = (a, b, on, c) => {
       const k = [a, b].sort().join('>');
@@ -16614,10 +16906,10 @@ document.addEventListener('pointerdown', e => {
       rg += `<path class="rg ${has(a)&&has(b)?'v':''}" style="--c:${COL[p.k]}" d="M${p.x|0} ${p.y|0}A${r|0} ${r|0} 0 0 1 ${q.x|0} ${q.y|0}"/>`
     });
     const nodes = Object.values(NODE).map(n => `<div data-n="${n.id}" class="wn ${has(n.id)?'have':open_(n)?'can':'no'}${n.fx?'':' soon'}${n.c>=5?' sup':''}${n.id===sel?' sel':''}" style="left:${n.x|0}px;top:${n.y|0}px;--c:${COL[n.k]}"><b>${has(n.id)?'✓':n.c}</b><span class="lb">${esc(n.n)}</span></div>`).join('');
-    const hubs = ['p', 'n', 'b', 'r', 'q', 'k'].map(k => `<div class="wh" style="left:${HUB[k].x|0}px;top:${HUB[k].y|0}px;--c:${COL[k]}">${GL[k]}</div><div class="ws" style="left:${C0+1300*Math.cos(HUB[k].a)|0}px;top:${C0+1300*Math.sin(HUB[k].a)|0}px;--c:${COL[k]}">${NM[k]}</div>`).join('') + SEQ.map(([k, b], i) => {
+    const hubs = ['p', 'n', 'b', 'r', 'q', 'k'].map(k => `<div class="wh" style="left:${HUB[k].x|0}px;top:${HUB[k].y|0}px;--c:${COL[k]}">${GL[k]}</div><div class="ws" style="left:${C0+2200*Math.cos(HUB[k].a)|0}px;top:${C0+2200*Math.sin(HUB[k].a)|0}px;--c:${COL[k]}">${NM[k]}</div>`).join('') + SEQ.map(([k, b], i) => {
       if (k !== 'u') return '';
       const a = (-90 + i * 360 / SEQ.length) * Math.PI / 180;
-      return `<div class="ws sm" style="left:${C0+1290*Math.cos(a)|0}px;top:${C0+1290*Math.sin(a)|0}px;--c:${COL.u}">${NM.u}</div>`
+      return `<div class="ws sm" style="left:${C0+2190*Math.cos(a)|0}px;top:${C0+2190*Math.sin(a)|0}px;--c:${COL.u}">${NM.u}</div>`
     }).join('') + '<div class="wc">SUPER<br>CHESS</div>';
     const n = NODE[sel],
       nm = l => l.map(i => NODE[i].n);
@@ -16646,7 +16938,7 @@ document.addEventListener('pointerdown', e => {
 #inf{margin-top:10px;line-height:1.5}#inf p{margin:6px 0}#inf button{display:block;margin-top:10px}
 #skb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#skb button{font:700 13px var(--sans);color:var(--ink);background:var(--raise);border:1px solid var(--acc);border-radius:8px;padding:9px}.skm{position:absolute;width:12.5%;height:12.5%;z-index:40;border:3px solid var(--acc2);background:#81b64c66;border-radius:8px;padding:0;cursor:pointer}
 body[data-anim=off] #web i,body[data-anim=off] #web line,body[data-anim=off] .nd{animation:none}@media(pointer:coarse){#web line.v,.nd.can{animation:none}#web i:nth-child(n+8){display:none}}`;
-  css.textContent += `#web{height:min(74vh,820px)}#web .lay{width:2800px;height:2800px}#web svg{width:2800px;height:2800px}
+  css.textContent += `#web{height:min(74vh,820px)}#web .lay{width:${SZ}px;height:${SZ}px}#web svg{width:${SZ}px;height:${SZ}px}
 #web .g{stroke:#ffffff14;stroke-width:2;fill:none}#web circle.g{stroke-dasharray:4 14}#web .rg{fill:none;stroke:#ffffff1f;stroke-width:3}#web .rg.v{stroke:var(--c);stroke-width:4;opacity:.85}
 #web line:not(.g){stroke:#ffffff29;stroke-width:3}#web line.v{stroke:var(--c);stroke-width:5;stroke-dasharray:12 8;animation:flui 1s linear infinite}
 .wn{position:absolute;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;box-sizing:border-box;display:grid;place-items:center;background:#0d1117;border:3px solid #ffffff33;color:#9aa4b2;font:800 15px var(--sans);cursor:pointer}
@@ -16656,7 +16948,7 @@ body[data-anim=off] #web i,body[data-anim=off] #web line,body[data-anim=off] .nd
 .wn.sup{width:74px;height:74px;border-width:5px;border-color:#fbbf24;font-size:20px}.wn.sel{outline:4px solid #fff;outline-offset:4px}
 .wh,.wc{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;pointer-events:none;color:#0b0f14}
 .wh{width:70px;height:70px;background:var(--c);font-size:36px;box-shadow:0 0 26px var(--c)}
-.wc{left:1400px;top:1400px;width:150px;height:150px;background:radial-gradient(circle,#fff,#a3e635 60%,#14532d);font:900 20px/1.1 var(--sans);text-align:center;box-shadow:0 0 60px #a3e635aa}
+.wc{left:${C0}px;top:${C0}px;width:150px;height:150px;background:radial-gradient(circle,#fff,#a3e635 60%,#14532d);font:900 20px/1.1 var(--sans);text-align:center;box-shadow:0 0 60px #a3e635aa}
 .ws{position:absolute;transform:translate(-50%,-50%);font:900 46px var(--sans);letter-spacing:6px;color:var(--c);text-shadow:0 0 18px var(--c);pointer-events:none;white-space:nowrap}.ws.sm{font-size:26px}
 .lay.far .lb{opacity:0}.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin:8px 0;color:var(--mut)}.leg i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:5px;vertical-align:-2px;border:2px solid #ffffff55;background:#0d1117}.leg i.have{background:#a3e635;border-color:#fff}.leg i.can{border-color:#a3e635}.leg i.no{opacity:.5}.leg i.soon{border-style:dashed}
 body[data-anim=off] .wn,body[data-anim=off] #web line{animation:none}@media(pointer:coarse){#web line.v,.wn.can{animation:none}}`;
