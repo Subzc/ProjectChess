@@ -13255,7 +13255,7 @@ body[data-anim=off] .pc.scSpawn,body[data-anim=off] .pc.scTpIn,body[data-anim=of
   };
   const j0 = judge;
   judge = function(...a) {
-    return S && S.x ? undefined : j0.apply(this, a)
+    return j0.apply(this, a)
   };
   /* Super Chess: o Stockfish sugere, e a dica mostra o melhor lance que as regras das habilidades permitem */
   window.melhorPermitido = async function(s) {
@@ -15724,13 +15724,11 @@ document.addEventListener('pointerdown', e => {
 {
   const jg = judge;
   judge = function(...a) {
-    if (S && S.x && !rv) return;
     return jg.apply(this, a)
   };
   if (window.fbPrefetch) {
     const fp = fbPrefetch;
     fbPrefetch = function(...a) {
-      if (S && S.x && !rv) return;
       return fp.apply(this, a)
     }
   }
@@ -17632,6 +17630,175 @@ setInterval(()=>{try{const pm=performance.memory;if(pm&&pm.usedJSHeapSize/pm.jsH
 addEventListener('error',e=>{console.warn('erro capturado:',e.message)});
 addEventListener('unhandledrejection',e=>{e.preventDefault();console.warn('promessa rejeitada:',e.reason)});
 window.mobileGuard={kill,killAll,eng};
+})();
+</script>
+<script>
+/* ===== SUPER CHESS: lances de livro aprendidos, feedback e defesa contra mate forçado ===== */
+(() => {
+  const SC = () => S && S.x && vs && !vs.online;
+  const chaveStore = () => 'pc.sbook.' + uid();
+  const lerLivro = () => {
+    try {
+      return JSON.parse(localStorage.getItem(chaveStore())) || {
+        g: 0,
+        k: {}
+      }
+    } catch (e) {
+      return {
+        g: 0,
+        k: {}
+      }
+    }
+  };
+  const gravarLivro = d => {
+    try {
+      localStorage.setItem(chaveStore(), JSON.stringify(d))
+    } catch (e) {}
+  };
+  FB.book = ['<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="#fff" d="M5 3h13a1 1 0 0 1 1 1v13H7.5A1.5 1.5 0 0 0 6 18.5 1.5 1.5 0 0 0 7.5 20H19v1H7a3 3 0 0 1-3-3V4a1 1 0 0 1 1-1zm1 2v10.3c.4-.2.9-.3 1.5-.3H17V5z"/></svg>', '#a88865', 'Lance de livro'];
+  const mk = m => uciOf(m) + (m.id || m.sp || '') + (m.via !== undefined ? 'v' + m.via : '');
+  const posKey = (a, m) => toFEN(a).split(' ').slice(0, 2).join(' ') + '|' + mk(m);
+  let jogo = [],
+    ehLivro = false;
+  const j1 = judge;
+  judge = function(...a) {
+    if (ehLivro) return;
+    return j1.apply(this, a)
+  };
+  const d1 = doMove;
+  doMove = function(m) {
+    const a = S,
+      meu = SC() && a.turn !== vs.color && !replay && hist.length < 24;
+    if (!hist.length) jogo = [];
+    ehLivro = false;
+    let key = '';
+    if (meu) {
+      try {
+        key = posKey(a, m);
+        const L = lerLivro();
+        ehLivro = !!(L.k[key] && L.k[key].book)
+      } catch (e) {}
+    }
+    d1(m);
+    if (meu && key) {
+      jogo.push(key);
+      if (ehLivro && ui.fb !== false) {
+        const [t, c, nm] = FB.book, {
+          r,
+          c: col
+        } = disp(m.t);
+        badge.innerHTML = t;
+        badge.title = nm;
+        badge.className = '';
+        badge.style.cssText = `left:${col*12.5+8}%;top:${r*12.5-1}%;background:${c}`;
+        board.append(badge);
+        say(nm)
+      }
+    }
+  };
+  const r1 = recordGame;
+  recordGame = function(...a) {
+    r1.apply(this, a);
+    try {
+      if (SC() && jogo.length && !replay) {
+        const L = lerLivro();
+        L.g++;
+        let novos = 0;
+        for (const k of new Set(jogo)) {
+          const e = L.k[k] || (L.k[k] = {
+            last: 0,
+            streak: 0
+          });
+          e.streak = e.last === L.g - 1 ? e.streak + 1 : 1;
+          e.last = L.g;
+          if (e.streak >= 5 && !e.book) {
+            e.book = true;
+            novos++
+          }
+        }
+        gravarLivro(L);
+        jogo = [];
+        if (novos) toast(`Novo${novos>1?'s':''} lance${novos>1?'s':''} de livro no Super Chess: ${novos}.`)
+      }
+    } catch (e) {
+      console.warn('livro', e)
+    }
+  };
+  /* ---- defesa: o bot não aceita lance que deixe o adversário dar mate forçado (mate em 1, ou em 2 com xeques) ---- */
+  const bp = botPick;
+  botPick = async function(s, elo, color, ...a) {
+    const m = await bp.call(this, s, elo, color, ...a);
+    if (!m || !s.x || over || !vs || s.turn !== color) return m;
+    try {
+      const eu = color,
+        ele = eu === 'w' ? 'b' : 'w',
+        fim = performance.now() + 2600;
+      const ap = (z, y) => {
+        try {
+          return apply(z, y, {
+            ns: 1
+          })
+        } catch (e) {
+          return null
+        }
+      };
+      const mata = z => {
+        for (const y of legal(z)) {
+          if (performance.now() > fim) return false;
+          const k = ap(z, y);
+          if (k && attacked(k.b, kingSq(k, eu), ele) && !legal(k).length) return true
+        }
+        return false
+      };
+      const perigo = mv => {
+        const n = ap(s, mv);
+        if (!n) return 0;
+        if (mata(n)) return 2;
+        let xs = 0;
+        for (const y of legal(n)) {
+          if (performance.now() > fim) return 0;
+          const k = ap(n, y);
+          if (!k || !attacked(k.b, kingSq(k, eu), ele)) continue;
+          if (++xs > 8) break;
+          const R = legal(k);
+          if (!R.length || R.length > 10) continue;
+          if (R.every(r => {
+              const z = ap(k, r);
+              return z ? mata(z) : false
+            })) return 1
+        }
+        return 0
+      };
+      let pm = perigo(m);
+      if (!pm) return m;
+      const L = legal(s),
+        ordem = [];
+      try {
+        await Eng.init();
+        const r = await Eng.go(toFEN(s), 12, 8);
+        for (const l of (r || []).filter(Boolean)) {
+          const mm = L.find(z => uciOf(z) === (l.pv && l.pv[0]));
+          if (mm && !ordem.includes(mm)) ordem.push(mm)
+        }
+      } catch (e) {}
+      for (const mm of L.slice().sort(() => Math.random() - .5))
+        if (!ordem.includes(mm)) ordem.push(mm);
+      let melhor = m;
+      for (const mm of ordem.slice(0, 45)) {
+        if (performance.now() > fim) break;
+        const q = perigo(mm);
+        if (q < pm) {
+          pm = q;
+          melhor = mm
+        }
+        if (!q) break
+      }
+      return melhor
+    } catch (e) {
+      console.warn('defesa super', e)
+    }
+    return m
+  }
 })();
 </script>
 </body>
