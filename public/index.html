@@ -17727,12 +17727,15 @@ window.mobileGuard={kill,killAll,eng};
   /* ---- defesa: o bot não aceita lance que deixe o adversário dar mate forçado (mate em 1, ou em 2 com xeques) ---- */
   const bp = botPick;
   botPick = async function(s, elo, color, ...a) {
+    const forte = !!(s.x && vs && !vs.online);
+    if (forte) elo = Math.max(elo, 2800);
     const m = await bp.call(this, s, elo, color, ...a);
     if (!m || !s.x || over || !vs || s.turn !== color) return m;
     try {
       const eu = color,
         ele = eu === 'w' ? 'b' : 'w',
-        fim = performance.now() + 2600;
+        bud = Math.max(900, Math.min(5000, (+a[0] || 120000) / 35)),
+        fim = performance.now() + bud;
       const ap = (z, y) => {
         try {
           return apply(z, y, {
@@ -17754,14 +17757,17 @@ window.mobileGuard={kill,killAll,eng};
         const n = ap(s, mv);
         if (!n) return 0;
         if (mata(n)) return 2;
-        let xs = 0;
+        /* mate em 2: qualquer 1º lance do adversário (xeque ou não) que ameace mate e que não tenha defesa */
         for (const y of legal(n)) {
           if (performance.now() > fim) return 0;
           const k = ap(n, y);
-          if (!k || !attacked(k.b, kingSq(k, eu), ele)) continue;
-          if (++xs > 8) break;
+          if (!k) continue;
+          const ameaca = attacked(k.b, kingSq(k, eu), ele) || mata(Object.assign({}, k, {
+            turn: ele
+          }));
+          if (!ameaca) continue;
           const R = legal(k);
-          if (!R.length || R.length > 10) continue;
+          if (!R.length) continue;
           if (R.every(r => {
               const z = ap(k, r);
               return z ? mata(z) : false
@@ -17772,8 +17778,7 @@ window.mobileGuard={kill,killAll,eng};
       let pm = perigo(m);
       /* 2ª etapa: avalia com o Stockfish as posições depois do lance E depois das melhores respostas com habilidade do adversário */
       const afinar = async (m1) => {
-        if (elo < 900) return m1;
-        const fim2 = performance.now() + (elo >= 1800 ? 4500 : 3000),
+                const fim2 = performance.now() + bud * 1.3,
           pov = r => r ? (eu === 'w' ? r.w : -r.w) : null;
         try {
           await Promise.race([window.fbP || 0, new Promise(r => setTimeout(r, 1500))]);
