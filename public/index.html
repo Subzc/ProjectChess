@@ -5836,7 +5836,7 @@ doMove = function(m) {
   const a = S;
   badge.remove();
   mv1(m);
-  if (ui.fb !== false && !replay && (!rk || cheat())) {
+  if (ui.fb !== false && !replay && (!rk || cheat() || (S && S.x))) {
     if (!vs || a.turn !== vs.color) window.fbP = judge(a, S, m, gid);
     else window.fbPrefetch && fbPrefetch(S)
   }
@@ -17770,7 +17770,65 @@ window.mobileGuard={kill,killAll,eng};
         return 0
       };
       let pm = perigo(m);
-      if (!pm) return m;
+      /* 2ª etapa: avalia com o Stockfish as posições depois do lance E depois das melhores respostas com habilidade do adversário */
+      const afinar = async (m1) => {
+        if (elo < 900) return m1;
+        const fim2 = performance.now() + (elo >= 1800 ? 4500 : 3000),
+          pov = r => r ? (eu === 'w' ? r.w : -r.w) : null;
+        try {
+          await Promise.race([window.fbP || 0, new Promise(r => setTimeout(r, 1500))]);
+          await Eng.init()
+        } catch (e) {
+          return m1
+        }
+        const L = legal(s),
+          cand = [m1];
+        try {
+          const r = await Eng.go(toFEN(s), 10, 6);
+          for (const l of (r || []).filter(Boolean)) {
+            const mm = L.find(z => uciOf(z) === (l.pv && l.pv[0]));
+            if (mm && !cand.includes(mm)) cand.push(mm)
+          }
+        } catch (e) {}
+        const nota = async c => {
+          const n = ap(s, c);
+          if (!n) return null;
+          let pior = pov(await evalPos(n, 8));
+          if (pior === null) return null;
+          const ys = [];
+          for (const y of legal(n)) {
+            if (!y.sp) continue;
+            const k = ap(n, y);
+            if (!k) continue;
+            const rk = kingSq(k, eu);
+            let pr = attacked(k.b, rk, ele) ? 4 : 0;
+            for (let q = 0; q < 64; q++)
+              if (k.b[q] && (k.b[q] === k.b[q].toUpperCase() ? 'w' : 'b') === ele && Math.max(Math.abs((q >> 3) - (rk >> 3)), Math.abs((q & 7) - (rk & 7))) <= 2) pr++;
+            ys.push([pr, k])
+          }
+          ys.sort((a, b) => b[0] - a[0]);
+          for (const [, k] of ys.slice(0, 6)) {
+            if (performance.now() > fim2) break;
+            const e = pov(await evalPos(k, 8));
+            if (e !== null && e < pior) pior = e
+          }
+          return pior
+        };
+        let melhor = null, sc0 = null;
+        for (const c of cand) {
+          if (performance.now() > fim2 && melhor) break;
+          if (c !== m1 && perigo(c)) continue;
+          const v = await nota(c);
+          if (v === null) continue;
+          if (c === m1) sc0 = v;
+          if (!melhor || v > melhor.v) melhor = {
+            c,
+            v
+          }
+        }
+        return melhor && sc0 !== null && melhor.v > sc0 + 40 ? melhor.c : m1
+      };
+      if (!pm) return await afinar(m);
       const L = legal(s),
         ordem = [];
       try {
@@ -17793,7 +17851,7 @@ window.mobileGuard={kill,killAll,eng};
         }
         if (!q) break
       }
-      return melhor
+      return await afinar(melhor)
     } catch (e) {
       console.warn('defesa super', e)
     }
